@@ -124,6 +124,36 @@ DATABASE_URL=sqlite:///./finance_ai.db
 
 ### 🔧 Local Development Setup
 
+You do not need Docker for local development. Docker is the easiest bundled setup, but you can run the frontend and backend separately on your machine:
+
+```bash
+# Terminal 1
+cd frontend
+yarn install
+yarn start
+
+# Terminal 2
+cd backend
+start_backend.bat
+```
+
+On Windows, `start_backend.bat` creates `venv` if needed, installs backend dependencies, creates `.env` from `env.example` if needed, and starts FastAPI with auto-reload enabled.
+
+If this is your first time setting up the backend, run `python setup_admin.py` in the `backend` folder after the script starts successfully so you can create your admin account.
+
+If you prefer to do the backend setup manually, use:
+
+```bash
+cd backend
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+python setup_admin.py
+uvicorn main:app --reload
+```
+
+Use `uvicorn main:app --reload` for the backend rather than `python backend` so FastAPI starts with auto-reload enabled.
+
 For development with hot reload and debugging:
 
 #### Backend Setup
@@ -133,32 +163,42 @@ For development with hot reload and debugging:
    cd backend
    ```
 
-2. **Create virtual environment** (recommended):
+2. **Windows quick start**:
+   ```bash
+   start_backend.bat
+   ```
+
+3. **Create your admin account the first time you run the backend**:
+   ```bash
+   python setup_admin.py
+   ```
+
+#### Recovering a local account password
+
+If you forgot the password for a local account on Windows, run:
+
+```bash
+reset_password.bat
+```
+
+If you prefer to run the script directly:
+
+```bash
+python reset_admin_password.py
+```
+
+The script will list existing users, prompt for the account email, and let you set a new password.
+
+4. **Manual setup alternative** (if you do not want to use the helper script):
    ```bash
    python -m venv venv
    venv\Scripts\activate  # Windows
    # or
    source venv/bin/activate  # macOS/Linux
-   ```
-
-3. **Install dependencies**:
-   ```bash
    pip install -r requirements.txt
-   ```
-
-4. **Set up environment variables** (optional for AI features):
-   ```bash
    cp env.example .env
    # Edit .env and add your OpenAI API key
-   ```
-
-5. **Create admin account**:
-   ```bash
    python setup_admin.py
-   ```
-
-6. **Run the application**:
-   ```bash
    uvicorn main:app --reload
    ```
 

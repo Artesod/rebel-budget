@@ -43,6 +43,7 @@ venv.bak/
 *.swp
 *.swo
 *~
+.worktrees/
 
 # OS
 .DS_Store
@@ -56,3 +57,5 @@ Thumbs.db
 # Logs
 *.log
 logs/ 
+
+docs/*

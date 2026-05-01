@@ -1,5 +1,5 @@
 import React from 'react';
-import {MascotEmotion, MascotState } from './Mascot';
+import { MascotEmotion, MascotState, MascotSprite } from './Mascot';
 import { useMascotContext } from './MascotContext';
 
 // Example of how to use the mascot system throughout your app
@@ -36,7 +36,18 @@ export const MascotDemo = () => {
   return (
     <div className="p-8 bg-p5-black text-p5-white font-comic">
       <h1 className="text-4xl font-extrabold mb-8 text-p5-yellow">Mascot System Demo</h1>
-      
+
+      {/* Live Preview */}
+      <div className="mb-10 flex flex-col items-center gap-4">
+        <h2 className="text-2xl font-bold text-p5-red self-start">Preview</h2>
+        <div className="flex items-center justify-center bg-p5-black border-4 border-p5-yellow rounded-comic w-full py-10">
+          <MascotSprite emotion={mascot.emotion} state={mascot.state} size="xl" />
+        </div>
+        <p className="text-p5-yellow text-sm font-bold tracking-widest uppercase">
+          {mascot.emotion} · {mascot.state}
+        </p>
+      </div>
+
       {/* Scenario Buttons */}
       <div className="mb-8">
         <h2 className="text-2xl font-bold mb-4 text-p5-red">Scenario Examples</h2>

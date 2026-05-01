@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import angryBunny from '../assets/mascot/angrybunny.gif';
 
 // Mascot emotion types
 export type MascotEmotion = 
@@ -35,7 +36,7 @@ interface MascotProps {
   emotion?: MascotEmotion;
   state?: MascotState;
   position?: MascotPosition;
-  size?: 'small' | 'medium' | 'large';
+  size?: 'small' | 'medium' | 'large' | 'xl';
   message?: string;
   isVisible?: boolean;
   onClick?: () => void;
@@ -44,19 +45,20 @@ interface MascotProps {
 }
 
 // Placeholder sprite component - replace with actual sprites when available
-const MascotSprite = ({ 
+export const MascotSprite = ({ 
   emotion, 
   state, 
   size 
 }: { 
   emotion: MascotEmotion; 
   state: MascotState; 
-  size: 'small' | 'medium' | 'large';
+  size: 'small' | 'medium' | 'large' | 'xl';
 }) => {
   const sizeClasses = {
     small: 'w-16 h-16',
     medium: 'w-24 h-24', 
-    large: 'w-32 h-32'
+    large: 'w-32 h-32',
+    xl: 'w-64 h-64'
   };
 
   // Placeholder emoji mapping - replace with actual sprite logic
@@ -73,6 +75,10 @@ const MascotSprite = ({
     winking: '😉'
   };
 
+  const emotionAssets: Partial<Record<MascotEmotion, string>> = {
+    angry: angryBunny
+  };
+
   // Animation classes based on state
   const stateAnimations: Record<MascotState, string> = {
     idle: '', // Static - no animation
@@ -82,6 +88,8 @@ const MascotSprite = ({
     warning: 'animate-pulse',
     helping: 'animate-pulse' // Changed from bounce to pulse for subtlety
   };
+
+  const spriteAsset = emotionAssets[emotion];
 
   return (
     <div className={`
@@ -100,9 +108,17 @@ const MascotSprite = ({
       hover:scale-110
       transition-all
       duration-300
+      overflow-hidden
     `}>
-      {/* TODO: Replace with actual sprite rendering */}
-      <span className="text-xl">{emotionEmojis[emotion]}</span>
+      {spriteAsset ? (
+        <img
+          src={spriteAsset}
+          alt={`Mascot ${emotion} emotion`}
+          className="w-full h-full object-contain translate-y-[5px]"
+        />
+      ) : (
+        <span className="text-xl">{emotionEmojis[emotion]}</span>
+      )}
     </div>
   );
 };
@@ -180,7 +196,7 @@ export const Mascot: React.FC<MascotProps> = ({
   emotion = 'neutral',
   state = 'idle',
   position = 'bottom-right',
-  size = 'medium',
+  size = 'xl',
   message,
   isVisible = true,
   onClick,
@@ -207,6 +223,8 @@ export const Mascot: React.FC<MascotProps> = ({
     'floating': 'absolute z-40'
   };
 
+  const displaySize = position === 'bottom-left' ? 'xl' : size;
+
   if (!isVisible) return null;
 
   return (
@@ -225,7 +243,7 @@ export const Mascot: React.FC<MascotProps> = ({
           <MascotSprite 
             emotion={emotion} 
             state={state} 
-            size={size}
+            size={displaySize}
           />
           
           {/* Notification dot for when mascot has something to say */}
