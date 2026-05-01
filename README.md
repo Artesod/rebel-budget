@@ -2,7 +2,7 @@
 
 A comprehensive financial management application powered by AI, featuring intelligent expense tracking, financial insights, and an AI chat assistant.
 
-## 🚀 Features
+## Features
 
 ### Core Functionality
 - **Smart Expense Tracking**: Automatically categorize expenses using AI
