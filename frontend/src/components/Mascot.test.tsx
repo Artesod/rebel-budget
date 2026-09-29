@@ -7,3 +7,12 @@ test('renders the angry mascot asset for the angry emotion', () => {
 
   expect(screen.getByAltText('Mascot angry emotion')).toBeInTheDocument();
 });
+
+test.each(['neutral', 'sad'] as const)(
+  'renders the %s mascot asset',
+  (emotion) => {
+    render(<Mascot emotion={emotion} position="floating" />);
+
+    expect(screen.getByAltText(`Mascot ${emotion} emotion`)).toBeInTheDocument();
+  }
+);

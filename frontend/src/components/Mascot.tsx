@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import angryBunny from '../assets/mascot/angrybunny.gif';
+import neutralBunny from '../assets/mascot/neutralbunnyv3.gif';
+import sadBunny from '../assets/mascot/sadbunnyv1.gif';
 
 // Mascot emotion types
 export type MascotEmotion = 
@@ -76,6 +78,8 @@ export const MascotSprite = ({
   };
 
   const emotionAssets: Partial<Record<MascotEmotion, string>> = {
+    neutral: neutralBunny,
+    sad: sadBunny,
     angry: angryBunny
   };
 
