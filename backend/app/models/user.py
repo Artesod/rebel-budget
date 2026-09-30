@@ -1,8 +1,8 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, Float
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from .database import Base
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from datetime import datetime
 from typing import Optional
 import bcrypt
@@ -28,6 +28,9 @@ class User(Base):
     # Privacy and preferences
     privacy_settings = Column(Text, nullable=True)  # JSON string
     notification_preferences = Column(Text, nullable=True)  # JSON string
+
+    # Budget
+    weekly_budget = Column(Float, nullable=True)
     
     # Timestamps
     created_at = Column(DateTime, default=func.now())
@@ -68,9 +71,13 @@ class UserResponse(UserBase):
     is_admin: bool
     created_at: datetime
     last_login: Optional[datetime] = None
+    weekly_budget: Optional[float] = None
     
     class Config:
         from_attributes = True
+
+class WeeklyBudgetUpdate(BaseModel):
+    weekly_budget: float = Field(gt=0, le=1_000_000)
 
 class UserLogin(BaseModel):
     email: EmailStr

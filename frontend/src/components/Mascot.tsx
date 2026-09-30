@@ -46,7 +46,24 @@ interface MascotProps {
   className?: string;
 }
 
-// Placeholder sprite component - replace with actual sprites when available
+// Every emotion resolves to one of the bunny drawings. There is no happy
+// drawing yet: add assets/mascot/happybunny.gif, import it, and point `happy`
+// (the flush mood) at it.
+const bunnyByEmotion: Record<MascotEmotion, string> = {
+  neutral: neutralBunny,
+  happy: neutralBunny,
+  excited: neutralBunny,
+  thinking: neutralBunny,
+  surprised: neutralBunny,
+  sleepy: neutralBunny,
+  winking: neutralBunny,
+  concerned: sadBunny,
+  sad: sadBunny,
+  angry: angryBunny
+};
+
+export const bunnyArt = (emotion: MascotEmotion) => bunnyByEmotion[emotion];
+
 export const MascotSprite = ({ 
   emotion, 
   state, 
@@ -63,26 +80,6 @@ export const MascotSprite = ({
     xl: 'w-64 h-64'
   };
 
-  // Placeholder emoji mapping - replace with actual sprite logic
-  const emotionEmojis: Record<MascotEmotion, string> = {
-    neutral: '😐',
-    happy: '😊',
-    excited: '🤩',
-    concerned: '😟',
-    thinking: '🤔',
-    surprised: '😲',
-    sad: '😢',
-    angry: '😠',
-    sleepy: '😴',
-    winking: '😉'
-  };
-
-  const emotionAssets: Partial<Record<MascotEmotion, string>> = {
-    neutral: neutralBunny,
-    sad: sadBunny,
-    angry: angryBunny
-  };
-
   // Animation classes based on state
   const stateAnimations: Record<MascotState, string> = {
     idle: '', // Static - no animation
@@ -93,7 +90,7 @@ export const MascotSprite = ({
     helping: 'animate-pulse' // Changed from bounce to pulse for subtlety
   };
 
-  const spriteAsset = emotionAssets[emotion];
+  const spriteAsset = bunnyArt(emotion);
 
   return (
     <div className={`
@@ -114,15 +111,11 @@ export const MascotSprite = ({
       duration-300
       overflow-hidden
     `}>
-      {spriteAsset ? (
-        <img
-          src={spriteAsset}
-          alt={`Mascot ${emotion} emotion`}
-          className="w-full h-full object-contain translate-y-[5px]"
-        />
-      ) : (
-        <span className="text-xl">{emotionEmojis[emotion]}</span>
-      )}
+      <img
+        src={spriteAsset}
+        alt={`Mascot ${emotion} emotion`}
+        className="w-full h-full object-contain translate-y-[5px]"
+      />
     </div>
   );
 };

@@ -9,6 +9,7 @@ interface AuthContextType {
   register: (email: string, password: string, fullName?: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  setWeeklyBudget: (weeklyBudget: number) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -101,6 +102,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }, [logout]);
 
+  const setWeeklyBudget = useCallback(async (weeklyBudget: number): Promise<void> => {
+    const updatedUser = await authAPI.setWeeklyBudget(weeklyBudget);
+    setUser(updatedUser);
+  }, []);
+
   const isAuthenticated = useMemo(() => !!user, [user]);
 
   const value: AuthContextType = useMemo(() => ({
@@ -111,7 +117,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     register,
     logout,
     refreshUser,
-  }), [user, isAuthenticated, isLoading, login, register, logout, refreshUser]);
+    setWeeklyBudget,
+  }), [user, isAuthenticated, isLoading, login, register, logout, refreshUser, setWeeklyBudget]);
 
   return (
     <AuthContext.Provider value={value}>

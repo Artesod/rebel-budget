@@ -8,6 +8,12 @@ export interface User {
   is_admin: boolean;
   created_at: string;
   last_login?: string;
+  weekly_budget?: number | null;
+}
+
+export interface BudgetChange {
+  weekly_budget: number;
+  effective_from: string;
 }
 
 export interface LoginRequest {
@@ -153,6 +159,20 @@ export const authAPI = {
   // Get current user info
   getCurrentUser: (): Promise<User> =>
     authApiRequest<User>('/auth/me'),
+
+  // Set the weekly spending budget
+  setWeeklyBudget: async (weeklyBudget: number): Promise<User> => {
+    const user = await authApiRequest<User>('/auth/me/weekly-budget', {
+      method: 'PUT',
+      body: JSON.stringify({ weekly_budget: weeklyBudget }),
+    });
+    TokenManager.setUser(user);
+    return user;
+  },
+
+  // Weekly-budget changes, oldest first
+  getBudgetHistory: (): Promise<BudgetChange[]> =>
+    authApiRequest<BudgetChange[]>('/auth/me/budget-history'),
 
   // Check if user is authenticated
   isAuthenticated: (): boolean => TokenManager.isAuthenticated(),

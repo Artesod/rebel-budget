@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 import os
@@ -22,4 +22,16 @@ def get_db():
     try:
         yield db
     finally:
-        db.close() 
+        db.close()
+
+
+def ensure_user_columns(bind):
+    """Add user columns introduced after a database was first created.
+
+    create_all() never alters existing tables, so older local databases
+    need the new nullable columns added in place.
+    """
+    columns = {column["name"] for column in inspect(bind).get_columns("users")}
+    if "weekly_budget" not in columns:
+        with bind.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN weekly_budget FLOAT"))

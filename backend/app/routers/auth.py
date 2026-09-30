@@ -6,8 +6,10 @@ Simple login/register functionality
 from fastapi import APIRouter, HTTPException, status, Depends
 from pydantic import BaseModel, EmailStr
 from app.utils.security import Auth, Validation, get_current_user, is_password_strong_enough, log_security_event
-from app.models.user import User, UserCreate, UserLogin, UserResponse
+from app.models.user import User, UserCreate, UserLogin, UserResponse, WeeklyBudgetUpdate
 from app.models.database import get_db
+from app.models.budget import BudgetChange, BudgetChangeResponse
+from typing import List
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
 
@@ -136,6 +138,52 @@ async def get_current_user_info(current_user: dict = Depends(get_current_user), 
         )
     
     return UserResponse.from_orm(user)
+
+@router.put("/me/weekly-budget", response_model=UserResponse)
+async def set_weekly_budget(
+    budget: WeeklyBudgetUpdate,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Set the current user's weekly spending budget"""
+
+    user = db.query(User).filter(User.id == current_user["user_id"]).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+
+    user.weekly_budget = budget.weekly_budget
+    db.add(BudgetChange(user_id=user.id, weekly_budget=budget.weekly_budget, effective_from=datetime.now()))
+    db.commit()
+    db.refresh(user)
+
+    return UserResponse.from_orm(user)
+
+@router.get("/me/budget-history", response_model=List[BudgetChangeResponse])
+async def get_budget_history(current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Weekly-budget changes, oldest first"""
+
+    user_id = current_user["user_id"]
+    changes = (
+        db.query(BudgetChange)
+        .filter(BudgetChange.user_id == user_id)
+        .order_by(BudgetChange.effective_from, BudgetChange.id)
+        .all()
+    )
+    if not changes:
+        # A budget set before history was recorded counts from now on,
+        # so it can't earn XP for weeks that are already over.
+        user = db.query(User).filter(User.id == user_id).first()
+        if user and user.weekly_budget:
+            change = BudgetChange(user_id=user_id, weekly_budget=user.weekly_budget, effective_from=datetime.now())
+            db.add(change)
+            db.commit()
+            db.refresh(change)
+            changes = [change]
+
+    return changes
 
 @router.post("/logout", response_model=MessageResponse)
 async def logout(current_user: dict = Depends(get_current_user)):

@@ -1,0 +1,145 @@
+import { MascotEmotion } from '../components/Mascot';
+
+export type BudgetState = 'flush' | 'steady' | 'strained' | 'broke';
+
+export const BUDGET_STATES: BudgetState[] = ['flush', 'steady', 'strained', 'broke'];
+
+export const XP_PER_EXPENSE = 10;
+export const MAX_LOGGED_XP_PER_DAY = 5 * XP_PER_EXPENSE;
+export const XP_PER_WEEK_UNDER_BUDGET = 50;
+export const XP_PER_LEVEL = 100;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+interface DatedAmount {
+  date: string;
+  amount: number;
+}
+
+export interface BudgetChange {
+  weekly_budget: number;
+  effective_from: string;
+}
+
+/** The budget in effect at `moment`: the latest change made at or before it. */
+export const budgetAt = (history: BudgetChange[], moment: Date): number | null => {
+  let found: number | null = null;
+  let foundAt = -Infinity;
+  for (const change of history) {
+    const at = new Date(change.effective_from).getTime();
+    if (at <= moment.getTime() && at >= foundAt) {
+      found = change.weekly_budget;
+      foundAt = at;
+    }
+  }
+  return found;
+};
+
+export interface PetStats {
+  weekSpent: number;
+  weekCount: number;
+  budget: number | null;
+  remaining: number | null;
+  /** Days left in the week, today included (Monday = 7, Sunday = 1). */
+  daysLeft: number;
+  state: BudgetState | null;
+  xp: number;
+  level: number;
+  xpIntoLevel: number;
+  streak: number;
+}
+
+/** Monday 00:00 local time of the week containing `date`. */
+export const startOfWeek = (date: Date): Date => {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const offset = (start.getDay() + 6) % 7; // Monday = 0 … Sunday = 6
+  start.setDate(start.getDate() - offset);
+  return start;
+};
+
+const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+
+/**
+ * Pace-aware budget state. `dayOfWeek` runs 1 (Monday) to 7 (Sunday), so the
+ * pace line is the share of the budget that has "arrived" by the end of today.
+ */
+export const budgetState = (spent: number, budget: number, dayOfWeek: number): BudgetState => {
+  if (spent > budget) return 'broke';
+  const pace = (budget * dayOfWeek) / 7;
+  if (spent > pace || budget - spent < budget * 0.15) return 'strained';
+  if (spent <= pace / 2) return 'flush';
+  return 'steady';
+};
+
+/** Flush is the bunny's good mood; Mascot.tsx maps each emotion to its drawing. */
+export const moodFor = (state: BudgetState | null): MascotEmotion => {
+  if (state === 'broke') return 'angry';
+  if (state === 'strained') return 'sad';
+  if (state === 'flush') return 'happy';
+  return 'neutral';
+};
+
+export const computePetStats = (
+  expenses: DatedAmount[],
+  budget: number | null | undefined,
+  now: Date = new Date(),
+  budgetHistory: BudgetChange[] = []
+): PetStats => {
+  const weekStart = startOfWeek(now);
+  const dayOfWeek = Math.floor((now.getTime() - weekStart.getTime()) / DAY_MS) + 1;
+  const weekBudget = budget && budget > 0 ? budget : null;
+
+  let weekSpent = 0;
+  let weekCount = 0;
+  const loggedPerDay = new Map<string, number>();
+  const pastWeekTotals = new Map<number, number>();
+
+  for (const { date, amount } of expenses) {
+    const when = new Date(date);
+    if (Number.isNaN(when.getTime())) continue;
+
+    const key = dayKey(when);
+    loggedPerDay.set(key, (loggedPerDay.get(key) ?? 0) + 1);
+
+    const week = startOfWeek(when).getTime();
+    if (week === weekStart.getTime()) {
+      weekSpent += amount;
+      weekCount += 1;
+    } else if (week < weekStart.getTime()) {
+      pastWeekTotals.set(week, (pastWeekTotals.get(week) ?? 0) + amount);
+    }
+  }
+
+  let xp = 0;
+  loggedPerDay.forEach((count) => {
+    xp += Math.min(count * XP_PER_EXPENSE, MAX_LOGGED_XP_PER_DAY);
+  });
+  // Each finished week is judged against the budget in effect when it began,
+  // so changing the budget can't earn XP for weeks already over.
+  pastWeekTotals.forEach((total, week) => {
+    const then = budgetAt(budgetHistory, new Date(week));
+    if (then !== null && total <= then) xp += XP_PER_WEEK_UNDER_BUDGET;
+  });
+
+  // A streak survives until the end of the day after the last log.
+  let streak = 0;
+  const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (!loggedPerDay.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+  while (loggedPerDay.has(dayKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  return {
+    weekSpent,
+    weekCount,
+    budget: weekBudget,
+    remaining: weekBudget === null ? null : weekBudget - weekSpent,
+    daysLeft: 8 - dayOfWeek,
+    state: weekBudget === null ? null : budgetState(weekSpent, weekBudget, dayOfWeek),
+    xp,
+    level: Math.floor(xp / XP_PER_LEVEL) + 1,
+    xpIntoLevel: xp % XP_PER_LEVEL,
+    streak,
+  };
+};

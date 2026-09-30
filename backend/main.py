@@ -5,7 +5,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from app.routers import expenses, ai_assistant, analytics, auth, admin
-from app.models.database import engine, Base
+from app.models.database import engine, Base, ensure_user_columns
 from app.services.ai_service import categorize_expense
 import os
 from dotenv import load_dotenv
@@ -16,6 +16,7 @@ load_dotenv()
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
+ensure_user_columns(engine)
 
 app = FastAPI(
     title="Rebel Budget",
