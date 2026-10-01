@@ -59,14 +59,26 @@ export const startOfWeek = (date: Date): Date => {
 
 const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 
+/** The share of the budget "used up" by the end of day `dayOfWeek` (1 = Monday … 7 = Sunday). */
+const paceSpent = (budget: number, dayOfWeek: number) => (budget * dayOfWeek) / 7;
+
+/** What should be left by the end of today if spending kept an even pace. */
+export const paceLeft = (budget: number, dayOfWeek: number) => budget - paceSpent(budget, dayOfWeek);
+
+/** Even split of what's left over the days left, today included. */
+export const dailyAllowance = (remaining: number, daysLeft: number) =>
+  daysLeft > 0 ? Math.max(0, remaining) / daysLeft : 0;
+
 /**
- * Pace-aware budget state. `dayOfWeek` runs 1 (Monday) to 7 (Sunday), so the
- * pace line is the share of the budget that has "arrived" by the end of today.
+ * Pace-aware budget state with a day's grace: the bunny only strains when
+ * spending runs more than one day's allowance ahead of an even pace. Because
+ * spending and pace both end at the budget on Sunday, following the daily
+ * allowance from a steady week can never tip the mood to strained.
  */
 export const budgetState = (spent: number, budget: number, dayOfWeek: number): BudgetState => {
   if (spent > budget) return 'broke';
-  const pace = (budget * dayOfWeek) / 7;
-  if (spent > pace || budget - spent < budget * 0.15) return 'strained';
+  const pace = paceSpent(budget, dayOfWeek);
+  if (spent > pace + budget / 7) return 'strained';
   if (spent <= pace / 2) return 'flush';
   return 'steady';
 };

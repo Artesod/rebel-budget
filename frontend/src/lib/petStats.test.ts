@@ -1,5 +1,7 @@
 import {
   budgetState,
+  dailyAllowance,
+  paceLeft,
   computePetStats,
   moodFor,
   startOfWeek,
@@ -27,25 +29,48 @@ describe('startOfWeek', () => {
 });
 
 describe('budgetState', () => {
-  // Wednesday is day 3 of 7, so pace is 3/7 of the budget
+  // Budget 210 is 30 a day. Wednesday is day 3, so pace is 90 and a day's grace makes 120.
   it('is flush when spending is at most half of pace', () => {
-    expect(budgetState(40, 210, 3)).toBe('flush');
+    expect(budgetState(45, 210, 3)).toBe('flush');
   });
 
-  it('is steady between half pace and pace', () => {
+  it('is steady up to one day ahead of pace', () => {
     expect(budgetState(80, 210, 3)).toBe('steady');
+    expect(budgetState(120, 210, 3)).toBe('steady');
   });
 
-  it('is strained when ahead of pace', () => {
-    expect(budgetState(100, 210, 3)).toBe('strained');
+  it('is strained when more than a day ahead of pace', () => {
+    expect(budgetState(121, 210, 3)).toBe('strained');
   });
 
-  it('is strained when less than 15% of the budget is left', () => {
-    expect(budgetState(185, 210, 7)).toBe('strained');
+  it('lets one ordinary purchase slightly past pace stay steady', () => {
+    // Tuesday, 300 budget: 82.85 spent, then a 6.25 coffee
+    expect(budgetState(89.1, 300, 2)).toBe('steady');
+  });
+
+  it('keeps a big Monday shop steady when it fits two days of allowance', () => {
+    expect(budgetState(62, 300, 1)).toBe('steady');
+  });
+
+  it('stays steady on Sunday when exactly on pace', () => {
+    expect(budgetState(185, 210, 7)).toBe('steady');
   });
 
   it('is broke when over budget', () => {
     expect(budgetState(211, 210, 7)).toBe('broke');
+  });
+});
+
+describe('paceLeft', () => {
+  it('is what should be left by the end of today', () => {
+    expect(paceLeft(210, 3)).toBe(120);
+  });
+});
+
+describe('dailyAllowance', () => {
+  it('spreads what is left evenly over the days left', () => {
+    expect(dailyAllowance(150, 5)).toBe(30);
+    expect(dailyAllowance(-10, 5)).toBe(0);
   });
 });
 

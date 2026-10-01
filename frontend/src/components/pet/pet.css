@@ -6,6 +6,8 @@
   --pet-shell-lo: #7a1a1e;
   --pet-shell-deep: #561014;
   --pet-lcd: #b8c4a0;
+  /* every mascot GIF shares this canvas; see Bunny.tsx */
+  --pet-bunny-ratio: 512 / 501;
   --pet-lcd-hi: #c6d1b0;
   --pet-lcd-lo: #9dab87;
   --pet-ink: #1d2320;
@@ -85,6 +87,9 @@
 /* ---------- Top bar: the top edge of the shell ---------- */
 
 .pet-topbar {
+  /* fixed height so the device sits in the same place signed in or not */
+  min-height: 4.2rem;
+  box-sizing: border-box;
   position: sticky;
   top: 0;
   z-index: 30;
@@ -148,8 +153,19 @@
   width: 32px;
   height: 32px;
   object-fit: contain;
-  mix-blend-mode: multiply;
   border-radius: 999px;
+}
+
+/* Every bunny box is width-driven and ratio-locked: the GIF inside never
+   decides the size, so changing moods cannot resize the device. */
+.pet-sprite {
+  display: block;
+  flex: 0 0 auto;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: var(--pet-bunny-ratio);
+  object-fit: contain;
+  object-position: center bottom;
 }
 
 /* ---------- Focus ---------- */
@@ -173,6 +189,14 @@
 @media (max-width: 1023px) {
   .pet-main--home {
     background: var(--pet-shell);
+  }
+  /* on phones the shell runs to the bottom of short pages, behind the deck */
+  .pet-app {
+    display: flex;
+    flex-direction: column;
+  }
+  .pet-main {
+    flex: 1 0 auto;
   }
 }
 
@@ -254,7 +278,7 @@
 .pet-screen {
   display: flex;
   flex-direction: column;
-  min-height: clamp(380px, 58svh, 600px);
+  min-height: clamp(380px, 69svh, 640px);
   padding: 16px 18px 18px;
   gap: 12px;
 }
@@ -285,6 +309,15 @@
   text-transform: uppercase;
   color: var(--pet-ghost);
 }
+.pet-states li span {
+  color: var(--pet-ink-soft);
+  padding: 0 5px;
+  border-radius: 4px;
+}
+.pet-states li[data-lit='true'] span {
+  background: var(--pet-ink);
+  color: var(--pet-lcd);
+}
 .pet-states li[data-lit='true'] {
   color: var(--pet-ink);
   font-weight: 400;
@@ -300,11 +333,6 @@
 
 .pet-bunny {
   width: min(62vw, 250px);
-  height: auto;
-  aspect-ratio: 504 / 572;
-  object-fit: contain;
-  /* the glass tints the drawing */
-  mix-blend-mode: multiply;
 }
 
 @media (min-width: 1024px) {
@@ -316,7 +344,7 @@
 .pet-verdict {
   margin: 0;
   font-size: 1.625rem;
-  line-height: 1.25;
+  line-height: 1.3;
   font-weight: 400;
   text-align: center;
   text-wrap: balance;
@@ -335,7 +363,7 @@
 
 .pet-meter {
   display: grid;
-  gap: 8px;
+  gap: 14px;
 }
 
 .pet-meter__readout {
@@ -365,7 +393,9 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 2px;
+  padding: 0 4px;
+  margin-left: 2px;
+  margin-right: 2px;
   margin: -12px 0;
   border: 0;
   background: none;
@@ -381,10 +411,22 @@
 }
 
 .pet-segments {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(10, 1fr);
   gap: 4px;
   height: 22px;
+}
+
+/* the pace mark sits just above the meter */
+.pet-pace {
+  position: absolute;
+  left: var(--pace);
+  top: -13px;
+  transform: translateX(-50%);
+  display: flex;
+  color: var(--pet-ink);
+  pointer-events: none;
 }
 
 .pet-seg {
@@ -393,12 +435,15 @@
 }
 .pet-seg[data-on='true'] {
   background: var(--pet-ink);
-  animation: pet-seg-on 0.001s steps(1) both;
+  animation: pet-seg-on 0.001s steps(1) backwards;
   animation-delay: calc(var(--i) * 70ms);
 }
 .pet-seg[data-spend='true'] {
   animation: pet-blink 0.9s steps(1) infinite;
 }
+/* Entrance animations use fill: backwards so the element's own style is the
+   end state; a final progress of 0.99999 with steps() would otherwise freeze
+   on the first frame. */
 /* the one texture: over budget */
 .pet-seg[data-over='true'] {
   background: repeating-linear-gradient(135deg, var(--pet-ink) 0 3px, transparent 3px 6px);
@@ -515,6 +560,45 @@
 .pet-levelup {
   display: inline-flex;
   animation: pet-blink 0.5s steps(1) 0.3s 4;
+}
+
+/* flush: the good mood lights sparkle pixels around the bunny */
+.pet-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pet-sparkle {
+  position: absolute;
+  color: var(--pet-ink);
+  animation: pet-twinkle 2.4s steps(1) infinite;
+  animation-delay: calc(var(--s) * 0.6s);
+}
+.pet-sparkle:nth-child(1) {
+  left: 18%;
+  top: 18%;
+}
+.pet-sparkle:nth-child(2) {
+  right: 18%;
+  top: 30%;
+}
+.pet-sparkle:nth-child(3) {
+  left: 24%;
+  bottom: 20%;
+}
+.pet-sparkle:nth-child(4) {
+  right: 22%;
+  bottom: 12%;
+}
+@keyframes pet-twinkle {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0.15;
+  }
 }
 
 .pet-feedline .pet-note {
@@ -634,7 +718,10 @@
   transform: translateY(2px);
 }
 .pet-lcdbutton:disabled {
-  opacity: 0.5;
+  background: transparent;
+  color: var(--pet-ink-soft);
+  border-style: dashed;
+  border-color: var(--pet-ink-soft);
   cursor: not-allowed;
 }
 .pet-lcdbutton--quiet {
@@ -654,8 +741,6 @@
 }
 .pet-log-head img {
   width: 72px;
-  height: auto;
-  mix-blend-mode: multiply;
 }
 .pet-log-head h2 {
   margin: 0;
@@ -679,8 +764,6 @@
 }
 .pet-talk-head img {
   width: 48px;
-  height: auto;
-  mix-blend-mode: multiply;
 }
 .pet-talk-head h2 {
   margin: 0;
@@ -748,6 +831,7 @@
 .pet-talk-asks .pet-lcdbutton {
   text-transform: none;
   letter-spacing: 0;
+  font-size: 1.1875rem;
   min-height: 44px;
   text-align: left;
 }
@@ -1088,6 +1172,7 @@
   .pet-seg[data-earned='true'],
   .pet-bunny--hop,
   .pet-levelup,
+  .pet-sparkle,
   .pet-dots::after {
     animation: none;
   }
@@ -1134,4 +1219,790 @@
 .pet-error svg {
   flex: none;
   margin-top: 5px;
+}
+
+/* ---------- Ledger (/expenses) ---------- */
+
+.pet-screen--ledger {
+  min-height: clamp(420px, 60svh, 720px);
+}
+
+.pet-query {
+  display: grid;
+  gap: 10px;
+}
+.pet-query__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.pet-query__row .pet-select {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.pet-query__count {
+  margin: 0 0 14px;
+  font-size: 1rem;
+  color: var(--pet-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.pet-select {
+  appearance: none;
+  min-height: 44px;
+  padding-right: 36px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--pet-ink) 50%), linear-gradient(135deg, var(--pet-ink) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 55%, calc(100% - 12px) 55%;
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+/* segmented toggle: the pressed option prints inverse */
+.pet-toggle {
+  display: inline-flex;
+  gap: 0;
+}
+.pet-toggle .pet-lcdbutton {
+  background: transparent;
+  color: var(--pet-ink);
+  border-radius: 0;
+}
+.pet-toggle .pet-lcdbutton:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.pet-toggle .pet-lcdbutton + .pet-lcdbutton {
+  border-left-width: 0;
+}
+.pet-toggle .pet-lcdbutton:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.pet-toggle .pet-lcdbutton[aria-pressed='true'] {
+  background: var(--pet-ink);
+  color: var(--pet-lcd);
+}
+
+.pet-ledger {
+  display: grid;
+  gap: 18px;
+}
+
+.pet-week {
+  display: grid;
+  gap: 4px;
+}
+.pet-week__head {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 3px solid var(--pet-ink);
+}
+.pet-week__head h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pet-week__sum {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+}
+.pet-segments--small {
+  height: 10px;
+  gap: 3px;
+}
+
+.pet-ledger__rows li {
+  display: block;
+  padding: 0;
+}
+.pet-ledger__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 10px;
+  margin: 2px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pet-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pet-ledger__row:hover {
+  background: rgba(29, 35, 32, 0.07);
+}
+/* the selected row prints inverse, like a menu cursor */
+.pet-ledger__row[aria-pressed='true'] {
+  background: var(--pet-ink);
+  color: var(--pet-lcd);
+}
+.pet-ledger__row[aria-pressed='true'] .pet-rows__meta {
+  color: var(--pet-lcd);
+}
+
+.pet-editor__title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+.pet-editor__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+@media (max-width: 479px) {
+  .pet-editor__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.pet-editor__row .pet-input {
+  min-width: 0;
+}
+.pet-editor__row .pet-input--amount {
+  font-size: 1.75rem;
+}
+.pet-editor textarea.pet-input {
+  resize: vertical;
+}
+/* the destructive action stands apart from save */
+.pet-editor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pet-search {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pet-search .pet-input {
+  flex: 1;
+  min-width: 0;
+}
+.pet-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.pet-feedline--left {
+  justify-content: flex-start;
+}
+
+.pet-facts {
+  margin: 12px 0 0;
+  display: grid;
+  gap: 8px;
+}
+.pet-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 2px dotted rgba(29, 35, 32, 0.35);
+  padding-top: 8px;
+}
+.pet-facts dt {
+  font-size: 1.0625rem;
+  color: var(--pet-ink-soft);
+}
+.pet-facts dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 1280px) {
+  .pet-ledger__row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    min-height: 48px;
+  }
+  .pet-ledger__row .pet-rows__meta {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .pet-ledger__row .pet-rows__amount {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+/* ---------- Report (/analytics) ---------- */
+
+.pet-screen--report {
+  gap: 22px;
+}
+
+.pet-report__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pet-report__title {
+  margin: 0 0 10px;
+  font-size: 1.25rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pet-report__key {
+  margin: 8px 0 0;
+  font-size: 1rem;
+  color: var(--pet-ink-soft);
+}
+.pet-key {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.pet-key--bar {
+  background: var(--pet-ink);
+}
+.pet-key--budget {
+  height: 0;
+  border-top: 3px dotted var(--pet-ink);
+}
+.pet-key--over {
+  background: repeating-linear-gradient(135deg, var(--pet-ink) 0 2px, transparent 2px 4px);
+  box-shadow: inset 0 0 0 1px var(--pet-ink);
+}
+
+/* weekly columns: bars step up in sequence */
+.pet-chart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  height: 200px;
+}
+.pet-chart__col {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  gap: 6px;
+  min-width: 0;
+}
+.pet-chart__plot {
+  position: relative;
+  border-bottom: 3px solid var(--pet-ink);
+}
+.pet-chart__bar {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: 0;
+  background: var(--pet-ink);
+  border-radius: 3px 3px 0 0;
+  animation: pet-bar-up 0.6s steps(4) backwards;
+  animation-delay: calc(var(--i) * 60ms);
+  transform-origin: bottom;
+}
+.pet-chart__col[data-current='true'] .pet-chart__bar {
+  opacity: 0.6;
+}
+.pet-chart__bar[data-over='true'] {
+  background: repeating-linear-gradient(135deg, var(--pet-ink) 0 3px, transparent 3px 6px);
+  box-shadow: inset 0 0 0 2px var(--pet-ink);
+  opacity: 1;
+}
+.pet-chart__budget {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 3px dotted var(--pet-ink);
+  z-index: 1;
+}
+.pet-chart__label {
+  font-size: 0.9375rem;
+  text-align: center;
+  color: var(--pet-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+@keyframes pet-bar-up {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* categories: one ink, stepped by density */
+.pet-cats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.pet-cats li {
+  display: grid;
+  grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+.pet-cats__name {
+  font-size: 1.125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pet-cats__track {
+  height: 14px;
+  background: var(--pet-ghost);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.pet-cats__fill {
+  display: block;
+  height: 100%;
+  background: var(--pet-ink);
+}
+.pet-cats__value {
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.pet-cats__share {
+  color: var(--pet-ink-soft);
+  font-size: 1rem;
+}
+
+@media (max-width: 479px) {
+  .pet-cats li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pet-cats__track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* weekday pattern */
+.pet-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  height: 110px;
+}
+.pet-days li {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 4px;
+}
+.pet-days__plot {
+  position: relative;
+  border-bottom: 3px solid var(--pet-ink);
+}
+.pet-days__bar {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 0;
+  background: var(--pet-ink);
+  opacity: 0.7;
+  border-radius: 3px 3px 0 0;
+}
+.pet-days__label {
+  font-size: 0.9375rem;
+  text-align: center;
+  color: var(--pet-ink-soft);
+}
+
+.pet-chart__value {
+  font-size: 0.875rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pet-key-item {
+  white-space: nowrap;
+  margin-right: 12px;
+}
+.pet-key--now {
+  background: var(--pet-ink);
+  opacity: 0.6;
+}
+
+.pet-report__say {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.pet-report__say img {
+  width: 48px;
+}
+.pet-report__say h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pet-report__lines {
+  display: grid;
+  gap: 8px;
+}
+.pet-report__lines p {
+  margin: 0;
+  font-size: 1.1875rem;
+  line-height: 1.4;
+}
+
+.pet-facts__wide {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-chart__bar {
+    animation: none;
+  }
+}
+
+/* ---------- Before sign-in: the same device, not yet awake ---------- */
+
+/* blank side panels in the dashboard's positions, filled once the app loads */
+.pet-strip--blank-short {
+  min-height: 180px;
+}
+.pet-strip--blank-tall {
+  min-height: 340px;
+}
+.pet-solo--asleep .pet-strip--blank,
+.pet-solo__side[data-lit='false'] .pet-strip--blank {
+  background: radial-gradient(120% 90% at 50% 20%, #a9b592 0%, #9ba986 55%, #8c9a78 100%);
+}
+@media (max-width: 1023px) {
+  .pet-solo__side {
+    display: none;
+  }
+}
+
+.pet-solo__deck {
+  gap: 36px;
+  justify-content: center;
+}
+@media (min-width: 640px) {
+  .pet-solo__deck {
+    min-width: 408px;
+  }
+}
+.pet-hw:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+/* asleep: the bunny dozes with stepped Zs */
+.pet-stage--asleep {
+  position: relative;
+  flex: 0 0 auto;
+}
+.pet-bunny--asleep {
+  width: min(44vw, 170px);
+}
+.pet-screen--setup .pet-bunny--asleep {
+  width: min(28vw, 110px);
+}
+.pet-screen--setup {
+  gap: 8px;
+}
+
+/* backlight off: the glass reads darker until the boot lights it */
+.pet-solo--asleep .pet-lcd {
+  background: radial-gradient(120% 90% at 50% 20%, #a9b592 0%, #9ba986 55%, #8c9a78 100%);
+}
+.pet-zzz {
+  position: absolute;
+  right: 18%;
+  top: 6%;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  color: var(--pet-ink);
+}
+.pet-zzz svg {
+  animation: pet-zed 2.4s steps(1) infinite;
+}
+.pet-zzz svg:nth-child(2) {
+  animation-delay: 0.6s;
+  margin-bottom: 8px;
+}
+.pet-zzz svg:nth-child(3) {
+  animation-delay: 1.2s;
+  margin-bottom: 18px;
+}
+@keyframes pet-zed {
+  0%,
+  40% {
+    opacity: 0;
+  }
+  41%,
+  90% {
+    opacity: 1;
+  }
+  91%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* boot: self-test, sweep, brand, wake */
+.pet-boot__test {
+  margin: 0;
+  font-size: 5rem;
+  line-height: 1;
+  letter-spacing: 0.05em;
+}
+.pet-boot--test .pet-boot__seg {
+  animation: none;
+}
+.pet-boot--test .pet-states li,
+.pet-boot--sweep .pet-states li {
+  color: var(--pet-ink);
+}
+.pet-boot--sweep .pet-boot__seg {
+  animation: pet-seg-off 0.05s linear both;
+  animation-delay: calc(var(--i) * 100ms);
+}
+.pet-boot--sweep .pet-boot__test,
+.pet-boot--sweep .pet-states {
+  animation: pet-seg-off-text 0.05s linear 0.9s both;
+}
+@keyframes pet-seg-off {
+  to {
+    background: var(--pet-ghost);
+  }
+}
+@keyframes pet-seg-off-text {
+  to {
+    opacity: 0.1;
+  }
+}
+
+.pet-boot__brand {
+  flex-direction: column;
+  gap: 14px;
+  color: var(--pet-ink);
+}
+/* the name prints in two stepped scan passes */
+.pet-boot__brand svg {
+  animation: pet-wake 0.6s steps(7) backwards;
+}
+.pet-boot__brand svg:nth-child(2) {
+  animation-delay: 0.45s;
+}
+.pet-boot__load {
+  animation-delay: calc(var(--i) * 120ms + 100ms);
+}
+
+/* the bunny wakes: revealed in stepped scanlines from the top */
+.pet-boot__wake {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+.pet-boot__bunny {
+  animation: pet-wake 0.9s steps(8) backwards, pet-hop 0.9s steps(1) 1s;
+}
+.pet-boot__greeting {
+  margin: 8px 0 0;
+  font-size: 2.25rem;
+  line-height: 1.1;
+}
+@keyframes pet-wake {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.pet-boot__skip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  margin: 0;
+  padding: 0 16px;
+  text-align: center;
+  font-size: 0.9375rem;
+  color: var(--pet-ink-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-zzz svg,
+  .pet-boot--sweep .pet-boot__seg,
+  .pet-boot__brand svg,
+  .pet-boot__bunny {
+    animation: none;
+  }
+}
+
+/* unlit glass: labels and notes print in full ink to keep 4.5:1 */
+.pet-solo--asleep .pet-field label,
+.pet-solo--asleep .pet-note {
+  color: var(--pet-ink);
+}
+.pet-solo--asleep .pet-input::placeholder {
+  color: rgba(29, 35, 32, 0.7);
+}
+
+/* set-up mode: the Zs shrink with the smaller bunny */
+.pet-screen--setup .pet-zzz {
+  right: 22%;
+  top: 4%;
+  transform: scale(0.6);
+  transform-origin: bottom left;
+}
+
+/* browser autofill keeps the glass, not Chrome's pale yellow */
+.pet-input:-webkit-autofill,
+.pet-input:-webkit-autofill:hover,
+.pet-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--pet-ink);
+  -webkit-box-shadow: 0 0 0 60px var(--pet-lcd-hi) inset;
+  caret-color: var(--pet-ink);
+  transition: background-color 9999s;
+}
+
+/* boot: leave room above the skip hint */
+.pet-boot {
+  padding-bottom: 52px;
+}
+
+/* ---------- Boot side panels ---------- */
+
+.pet-strip--blank {
+  display: flex;
+  flex-direction: column;
+}
+.pet-bootside {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.pet-bootside__title {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* self check: each line prints in turn, timed to the main screen's phases */
+.pet-checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.pet-checklist li {
+  display: grid;
+  grid-template-columns: auto minmax(1rem, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  animation: pet-print 0.05s steps(1) backwards;
+  animation-delay: calc(0.3s + var(--l) * 0.75s);
+}
+.pet-checklist__dots {
+  border-bottom: 2px dotted rgba(29, 35, 32, 0.45);
+  transform: translateY(-4px);
+}
+@keyframes pet-print {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.pet-cursor {
+  width: 10px;
+  height: 16px;
+  background: var(--pet-ink);
+  animation: pet-blink 0.9s steps(1) infinite;
+}
+
+/* coins: one drops every quarter second, stacking from the bottom */
+.pet-bootside--coins {
+  overflow: hidden;
+}
+.pet-coins {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-content: flex-start;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 0 12px;
+}
+.pet-coin {
+  display: flex;
+  color: var(--pet-ink);
+  animation: pet-coin-drop 0.45s steps(5) backwards;
+  animation-delay: calc(0.4s + var(--c) * 0.26s);
+}
+@keyframes pet-coin-drop {
+  from {
+    transform: translateY(-260px);
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.pet-bootside__ready {
+  margin: 0;
+  text-align: center;
+  font-size: 1.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  animation: pet-print 0.05s steps(1) 3.8s backwards, pet-blink 0.9s steps(1) 3.8s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-checklist li,
+  .pet-coin,
+  .pet-cursor,
+  .pet-bootside__ready {
+    animation: none;
+  }
 }

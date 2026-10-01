@@ -1,263 +1,536 @@
-import React, { useState } from 'react';
-import { Expense } from '../types/expense';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from 'react-query';
 import { expenseAPI } from '../services/api';
-import ExpenseForm from '../components/ExpenseForm';
-import ExpenseList from '../components/ExpenseList';
-import ConfirmationModal from '../components/ConfirmationModal';
+import { Expense } from '../types/expense';
+import { usePetData, PET_EXPENSES_KEY } from '../components/pet/usePetData';
+import { usePetUI } from '../components/pet/PetUIContext';
+import PixelIcon from '../components/pet/PixelIcon';
+import { formatMoney, formatMoneyExact, MAX_AMOUNT, parseAmount } from '../lib/money';
+import { groupByWeek, LedgerWeek, matchesQuery, toDateInput } from '../lib/ledger';
 
-type ViewMode = 'list' | 'add' | 'edit';
+const PAGE = 30;
+const SEGMENTS = 10;
+const UNDO_MS = 8000;
 
-const SpeechBubble = ({ children, variant = 'default' }: { children: React.ReactNode, variant?: 'default' | 'success' | 'warning' }) => {
-  const getVariantStyles = () => {
-    switch (variant) {
-      case 'success':
-        return 'bg-p5-yellow text-p5-black border-p5-black';
-      case 'warning':
-        return 'bg-p5-red text-p5-white border-p5-white';
-      default:
-        return 'bg-p5-white text-p5-black border-p5-red';
-    }
-  };
+const dayLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const weekLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+
+type Sort = 'newest' | 'largest';
+
+/** Week header: the total against the budget that applied that week, drawn like the home meter. */
+const WeekHeader: React.FC<{ week: LedgerWeek<Expense>; current: boolean }> = ({ week, current }) => {
+  const { budget, total } = week;
+  const left = budget === null ? null : budget - total;
+  const over = left !== null && left < 0;
+  const on = left === null || over ? 0 : Math.max(0, Math.min(SEGMENTS, Math.round((left / (budget as number)) * SEGMENTS)));
+  const title = current ? 'This week' : `Week of ${weekLabel.format(week.start)}`;
+  const summary =
+    budget === null
+      ? `${formatMoneyExact(total)} spent · no budget set then`
+      : over
+        ? `${formatMoneyExact(total)} spent · ${formatMoney(-(left as number))} over ${formatMoney(budget)}`
+        : `${formatMoneyExact(total)} spent · ${formatMoney(left as number)} left of ${formatMoney(budget)}`;
 
   return (
-    <div className="relative inline-block">
-      <div className={`${getVariantStyles()} border-comic border-4 rounded-comic px-6 py-3 shadow-p5-pop text-lg md:text-xl font-extrabold uppercase tracking-wider animate-p5-pop`}>
-        {children}
-      </div>
-      <svg className="absolute left-8 -bottom-3" width="30" height="15" viewBox="0 0 30 15" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <polygon points="0,0 30,0 15,15" fill={variant === 'success' ? '#ffe600' : variant === 'warning' ? '#e60012' : '#fff'} stroke={variant === 'success' ? '#111' : variant === 'warning' ? '#fff' : '#e60012'} strokeWidth="2"/>
-      </svg>
+    <div className="pet-week__head">
+      <h3>{title}</h3>
+      <p className="pet-week__sum">{summary}</p>
+      {budget !== null && (
+        <div className="pet-segments pet-segments--small" role="img" aria-label={`${title}: ${summary}`}>
+          {Array.from({ length: SEGMENTS }, (_, i) => (
+            <span key={i} className="pet-seg" style={{ '--i': i } as React.CSSProperties} data-on={i < on} data-over={over} />
+          ))}
+        </div>
+      )}
     </div>
   );
 };
 
-// Modern SVG Icons Component
-const Icon = ({ name, className = "w-6 h-6" }: { name: string, className?: string }) => {
-  const icons = {
-    money: (
-      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
-      </svg>
-    ),
-    plus: (
-      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-      </svg>
-    ),
-    edit: (
-      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-      </svg>
-    ),
-    back: (
-      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-      </svg>
-    ),
-    target: (
-      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-    )
+interface EditorProps {
+  expense: Expense;
+  categories: string[];
+  onDone: () => void;
+  onDeleted: (expense: Expense) => void;
+}
+
+const Editor: React.FC<EditorProps> = ({ expense, categories, onDone, onDeleted }) => {
+  const queryClient = useQueryClient();
+  const [description, setDescription] = useState(expense.description);
+  const [rawAmount, setRawAmount] = useState(expense.amount.toFixed(2));
+  const [category, setCategory] = useState(expense.category);
+  const [date, setDate] = useState(toDateInput(expense.date));
+  const [notes, setNotes] = useState(expense.notes ?? '');
+  const [error, setError] = useState<{ field: 'what' | 'amount' | 'date' | 'save'; text: string } | null>(null);
+  const [busy, setBusy] = useState<'saving' | 'deleting' | null>(null);
+  const firstRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    firstRef.current?.focus();
+  }, [expense.id]);
+
+  const options = useMemo(
+    () => Array.from(new Set([...categories, expense.category])).filter(Boolean).sort(),
+    [categories, expense.category]
+  );
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amount = parseAmount(rawAmount);
+    if (!description.trim()) return setError({ field: 'what', text: 'Add what it was for, like "Lunch".' });
+    if (amount === null) return setError({ field: 'amount', text: 'Enter the amount you spent, like 12.50.' });
+    if (amount > MAX_AMOUNT) return setError({ field: 'amount', text: `That's over ${formatMoney(MAX_AMOUNT)}. Check the amount.` });
+    if (!date) return setError({ field: 'date', text: 'Pick the day you spent it.' });
+    setBusy('saving');
+    try {
+      // Keep the original time of day unless the date itself changed.
+      const sameDay = date === toDateInput(expense.date);
+      await expenseAPI.updateExpense(expense.id, {
+        description: description.trim(),
+        amount,
+        category,
+        date: sameDay ? expense.date : `${date}T12:00:00`,
+        notes: notes.trim() || undefined,
+      });
+      await queryClient.invalidateQueries(PET_EXPENSES_KEY);
+      onDone();
+    } catch {
+      setError({ field: 'save', text: "Couldn't save your changes. Nothing was changed; check your connection and press Save again." });
+      setBusy(null);
+    }
   };
 
-  return icons[name as keyof typeof icons] || null;
+  const remove = async () => {
+    setBusy('deleting');
+    try {
+      await expenseAPI.deleteExpense(expense.id);
+      await queryClient.invalidateQueries(PET_EXPENSES_KEY);
+      onDeleted(expense);
+    } catch {
+      setError({ field: 'save', text: "Couldn't delete this expense. It's still logged; try again." });
+      setBusy(null);
+    }
+  };
+
+  const invalid = (field: string) => error?.field === field;
+
+  return (
+    <form className="pet-form pet-editor" onSubmit={save} onKeyDown={(e) => e.key === 'Escape' && onDone()} aria-labelledby="pet-editor-title" noValidate>
+      <div className="pet-editor__head">
+        <h2 id="pet-editor-title" className="pet-editor__title">
+          Edit expense
+        </h2>
+        {/* Destructive action kept apart from Save, at the head of the editor. */}
+        <button type="button" className="pet-lcdbutton pet-lcdbutton--quiet pet-lcdbutton--small" onClick={remove} disabled={busy !== null}>
+          {busy === 'deleting' ? 'Deleting…' : 'Delete'}
+        </button>
+      </div>
+      <div className="pet-field">
+        <label htmlFor="pet-edit-what">For</label>
+        <input
+          ref={firstRef}
+          id="pet-edit-what"
+          className="pet-input"
+          maxLength={120}
+          value={description}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            setError(null);
+          }}
+          aria-invalid={invalid('what')}
+          aria-describedby="pet-editor-feedback"
+        />
+      </div>
+      <div className="pet-editor__row">
+        <div className="pet-field">
+          <label htmlFor="pet-edit-amount">Amount</label>
+          <div className="pet-amount">
+            <span aria-hidden="true">$</span>
+            <input
+              id="pet-edit-amount"
+              className="pet-input pet-input--amount"
+              inputMode="decimal"
+              autoComplete="off"
+              value={rawAmount}
+              onChange={(e) => {
+                setRawAmount(e.target.value);
+                setError(null);
+              }}
+              aria-invalid={invalid('amount')}
+              aria-describedby="pet-editor-feedback"
+            />
+          </div>
+        </div>
+        <div className="pet-field">
+          <label htmlFor="pet-edit-date">Day</label>
+          <input
+            id="pet-edit-date"
+            type="date"
+            className="pet-input"
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value);
+              setError(null);
+            }}
+            aria-invalid={invalid('date')}
+            aria-describedby="pet-editor-feedback"
+          />
+        </div>
+      </div>
+      <div className="pet-field">
+        <label htmlFor="pet-edit-category">Category</label>
+        <select id="pet-edit-category" className="pet-input pet-select" value={category} onChange={(e) => setCategory(e.target.value)}>
+          {options.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="pet-field">
+        <label htmlFor="pet-edit-notes">Notes (optional)</label>
+        <textarea id="pet-edit-notes" className="pet-input" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </div>
+      <div id="pet-editor-feedback" aria-live="polite">
+        {error && (
+          <p className="pet-error" role="alert">
+            <PixelIcon name="alert" pixel={3} />
+            {error.text}
+          </p>
+        )}
+      </div>
+      <div className="pet-actions pet-editor__actions">
+        <button type="submit" className="pet-lcdbutton" disabled={busy !== null}>
+          {busy === 'saving' ? 'Saving…' : 'Save changes'}
+        </button>
+        <button type="button" className="pet-lcdbutton pet-lcdbutton--quiet" onClick={onDone} disabled={busy !== null}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+};
+
+/** True at the width where the device shows a side column. */
+const useWide = (query = '(min-width: 1024px)') => {
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = () => setWide(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [query]);
+  return wide;
 };
 
 const Expenses: React.FC = () => {
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
-  const [selectedExpense, setSelectedExpense] = useState<Expense | undefined>();
-  const [refreshTrigger, setRefreshTrigger] = useState(0);
-  
-  // Deletion state
-  const [deleteModal, setDeleteModal] = useState({
-    isOpen: false,
-    expense: null as Expense | null,
-    isLoading: false
-  });
+  const { expenses, budgetHistory, stats, isLoading, isError, refetch } = usePetData();
+  const { openLog } = usePetUI();
+  const queryClient = useQueryClient();
+  const categoriesQuery = useQuery(['pet', 'categories'], expenseAPI.getCategories, { staleTime: 5 * 60_000 });
 
-  // Quick stats state
-  const [quickStats, setQuickStats] = useState({
-    totalThisMonth: 0,
-    expenseCount: 0,
-    topCategory: ''
-  });
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [sort, setSort] = useState<Sort>('newest');
+  const [shown, setShown] = useState(PAGE);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [deleted, setDeleted] = useState<Expense | null>(null);
+  const [undoHeld, setUndoHeld] = useState(false);
+  const [note, setNote] = useState('');
 
-  const handleAddExpense = () => {
-    setSelectedExpense(undefined);
-    setViewMode('add');
+  const categories = useMemo(() => {
+    const fromData = expenses.map((x) => x.category);
+    return Array.from(new Set([...(categoriesQuery.data ?? []), ...fromData])).filter(Boolean).sort();
+  }, [categoriesQuery.data, expenses]);
+
+  const matching = useMemo(() => expenses.filter((x) => matchesQuery(x, query, category)), [expenses, query, category]);
+  const visible = useMemo(() => {
+    const ordered =
+      sort === 'largest'
+        ? [...matching].sort((a, b) => b.amount - a.amount)
+        : [...matching].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    return ordered.slice(0, shown);
+  }, [matching, sort, shown]);
+  const weeks = useMemo(
+    () => (sort === 'newest' ? groupByWeek(visible, budgetHistory, stats.budget) : []),
+    [sort, visible, budgetHistory, stats.budget]
+  );
+
+  const selected = expenses.find((x) => x.id === selectedId) ?? null;
+  const wide = useWide();
+  const filtered = query.trim() !== '' || category !== '';
+
+  // Deleting shows an Undo instead of asking first; the clock stops while Undo has focus.
+  useEffect(() => {
+    if (!deleted || undoHeld) return;
+    const timer = setTimeout(() => setDeleted(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [deleted, undoHeld]);
+
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(() => setNote(''), 6000);
+    return () => clearTimeout(timer);
+  }, [note]);
+
+  useEffect(() => {
+    setShown(PAGE);
+  }, [query, category, sort]);
+
+  const closeEditor = () => {
+    const id = selectedId;
+    setSelectedId(null);
+    requestAnimationFrame(() => document.getElementById(`pet-row-${id}`)?.focus());
   };
 
-  const handleEditExpense = (expense: Expense) => {
-    setSelectedExpense(expense);
-    setViewMode('edit');
+  const onDeleted = (expense: Expense) => {
+    setSelectedId(null);
+    setDeleted(expense);
+    setTimeout(() => document.getElementById('pet-restore')?.focus(), 60);
   };
 
-  const handleDeleteExpense = (expense: Expense) => {
-    setDeleteModal({
-      isOpen: true,
-      expense,
-      isLoading: false
-    });
-  };
-
-  const confirmDeleteExpense = async () => {
-    if (!deleteModal.expense) return;
-
-    setDeleteModal(prev => ({ ...prev, isLoading: true }));
-
+  const restore = async () => {
+    if (!deleted) return;
+    const gone = deleted;
+    setDeleted(null);
     try {
-      await expenseAPI.deleteExpense(deleteModal.expense.id);
-      setDeleteModal({ isOpen: false, expense: null, isLoading: false });
-      setRefreshTrigger(prev => prev + 1);
-    } catch (error) {
-      console.error('Failed to delete expense:', error);
-      setDeleteModal(prev => ({ ...prev, isLoading: false }));
+      await expenseAPI.createExpense({
+        description: gone.description,
+        amount: gone.amount,
+        category: gone.category,
+        date: gone.date,
+        notes: gone.notes,
+      });
+      await queryClient.invalidateQueries(PET_EXPENSES_KEY);
+      setNote(`Restored ${gone.description}.`);
+    } catch {
+      setNote(`Couldn't restore ${gone.description}. You can log it again with LOG.`);
     }
   };
 
-  const handleExpenseSaved = (expense: Expense) => {
-    setViewMode('list');
-    setSelectedExpense(undefined);
-    setRefreshTrigger(prev => prev + 1);
-  };
+  const currentWeekStart = useMemo(() => {
+    const d = new Date();
+    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    return start.getTime();
+  }, []);
 
-  const handleCancel = () => {
-    setViewMode('list');
-    setSelectedExpense(undefined);
-  };
+  const row = (x: Expense) => (
+    <li key={x.id}>
+      <button
+        id={`pet-row-${x.id}`}
+        type="button"
+        className="pet-ledger__row"
+        aria-pressed={selectedId === x.id}
+        onClick={() => setSelectedId(selectedId === x.id ? null : x.id)}
+      >
+        <span className="pet-rows__what">{x.description}</span>
+        <span className="pet-rows__meta">
+          {x.category} · {dayLabel.format(new Date(x.date))}
+        </span>
+        <span className="pet-rows__amount">{formatMoneyExact(x.amount)}</span>
+      </button>
+    </li>
+  );
 
-  const formatAmount = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD'
-    }).format(amount);
-  };
+  let list: React.ReactNode;
+  if (isLoading) {
+    list = <p className="pet-empty">Loading the ledger…</p>;
+  } else if (isError) {
+    list = (
+      <div className="pet-form">
+        <p className="pet-error" role="alert">
+          <PixelIcon name="alert" pixel={3} />
+          Can't reach the server, so the ledger is empty for now.
+        </p>
+        <div className="pet-actions">
+          <button type="button" className="pet-lcdbutton" onClick={() => refetch()}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  } else if (expenses.length === 0) {
+    list = (
+      <div className="pet-form">
+        <p className="pet-empty">Nothing logged yet. Every expense you log lands here.</p>
+        <div className="pet-actions">
+          <button type="button" className="pet-lcdbutton" onClick={openLog}>
+            Log an expense
+          </button>
+        </div>
+      </div>
+    );
+  } else if (matching.length === 0) {
+    list = (
+      <div className="pet-form">
+        <p className="pet-empty">
+          Nothing matches{query.trim() ? ` "${query.trim()}"` : ''}
+          {category ? ` in ${category}` : ''}.
+        </p>
+        <div className="pet-actions">
+          <button
+            type="button"
+            className="pet-lcdbutton pet-lcdbutton--quiet"
+            onClick={() => {
+              setQuery('');
+              setCategory('');
+            }}
+          >
+            Clear search
+          </button>
+        </div>
+      </div>
+    );
+  } else if (sort === 'newest') {
+    list = weeks.map((week) => (
+      <section key={week.start.getTime()} className="pet-week" aria-label={`Week of ${weekLabel.format(week.start)}`}>
+        <WeekHeader week={week} current={week.start.getTime() === currentWeekStart} />
+        <ul className="pet-rows pet-ledger__rows">{week.entries.map(row)}</ul>
+      </section>
+    ));
+  } else {
+    list = <ul className="pet-rows pet-ledger__rows">{visible.map(row)}</ul>;
+  }
 
-  const getViewModeTitle = () => {
-    switch (viewMode) {
-      case 'add':
-        return 'Add New Expense';
-      case 'edit':
-        return 'Edit Expense';
-      default:
-        return 'Expense Management';
-    }
-  };
-
-  const getViewModeSubtitle = () => {
-    switch (viewMode) {
-      case 'add':
-        return 'Track your spending and level up your financial game!';
-      case 'edit':
-        return 'Fine-tune your expense details like a pro!';
-      default:
-        return 'Master your spending, unlock financial achievements!';
-    }
-  };
+  const editor = selected && (
+    <Editor key={selected.id} expense={selected} categories={categories} onDone={closeEditor} onDeleted={onDeleted} />
+  );
 
   return (
-    <div className="space-y-6 font-comic p-2 md:p-4 relative w-full min-h-screen">
-      {/* Header Section - Improved Layout */}
-      <div className="relative z-10 bg-p5-card border-comic border-4 rounded-comic shadow-p5 p-6 md:p-8 animate-p5-slide-in hover:scale-105 hover:shadow-p5-pop transition-all duration-300">
-        {/* Main Header Row */}
-        <div className="flex items-center justify-between mb-4">
-          {/* Left Side - Icon and Title */}
-          <div className="flex items-center gap-4 flex-1 min-w-0">
-            <div className="w-16 h-16 bg-p5-red border-comic border-4 rounded-full flex items-center justify-center shadow-p5-pop animate-float flex-shrink-0">
-              <Icon name={viewMode === 'add' ? 'plus' : viewMode === 'edit' ? 'edit' : 'money'} className="w-8 h-8 text-p5-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-2xl md:text-3xl lg:text-4xl font-extrabold text-p5-white uppercase tracking-widest mb-2 drop-shadow">
-                {getViewModeTitle()}
-              </h1>
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-1 bg-p5-yellow transform -skew-x-12"></div>
-                <div className="w-4 h-4 bg-p5-red transform rotate-45 border border-p5-white"></div>
-                <div className="w-8 h-1 bg-p5-yellow transform skew-x-12"></div>
+    <div className="pet-device pet-device--ledger">
+      <h1 className="pet-sr-only">All expenses</h1>
+      <section className="pet-bezel" aria-label="Ledger">
+        <div className="pet-lcd">
+          <div className="pet-screen pet-screen--ledger">
+            {/* On phones the editor takes over the glass, like log mode. */}
+            {selected && !wide && editor}
+            <div className="pet-ledger__list" hidden={!!selected && !wide}>
+              <div className="pet-query" role="search">
+                <label htmlFor="pet-search" className="pet-sr-only">
+                  Search expenses
+                </label>
+                <div className="pet-search">
+                  <input
+                    id="pet-search"
+                    type="search"
+                    className="pet-input"
+                    placeholder="Search what, category or notes"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      className="pet-lcdbutton pet-lcdbutton--quiet pet-lcdbutton--small pet-search__clear"
+                      onClick={() => {
+                        setQuery('');
+                        document.getElementById('pet-search')?.focus();
+                      }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div className="pet-query__row">
+                  <label htmlFor="pet-filter" className="pet-sr-only">
+                    Category
+                  </label>
+                  <select id="pet-filter" className="pet-input pet-select" value={category} onChange={(e) => setCategory(e.target.value)}>
+                    <option value="">All categories</option>
+                    {categories.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pet-toggle" role="group" aria-label="Sort">
+                    <button type="button" className="pet-lcdbutton pet-lcdbutton--small" aria-pressed={sort === 'newest'} onClick={() => setSort('newest')}>
+                      Newest
+                    </button>
+                    <button type="button" className="pet-lcdbutton pet-lcdbutton--small" aria-pressed={sort === 'largest'} onClick={() => setSort('largest')}>
+                      Largest
+                    </button>
+                  </div>
+                </div>
+                <p className="pet-query__count" aria-live="polite">
+                  {isLoading
+                    ? ''
+                    : filtered
+                      ? `${matching.length} of ${expenses.length} expenses · ${formatMoneyExact(matching.reduce((s, x) => s + x.amount, 0))}`
+                      : `${expenses.length} expenses logged`}
+                </p>
               </div>
+
+              <div aria-live="polite">
+                {deleted ? (
+                  <div className="pet-feedline pet-feedline--left" onFocus={() => setUndoHeld(true)} onBlur={() => setUndoHeld(false)} onMouseEnter={() => setUndoHeld(true)} onMouseLeave={() => setUndoHeld(false)}>
+                    <p className="pet-note">
+                      Deleted {deleted.description} ({formatMoneyExact(deleted.amount)}).
+                    </p>
+                    <button
+                      id="pet-restore"
+                      type="button"
+                      className="pet-lcdbutton pet-lcdbutton--quiet pet-lcdbutton--small"
+                      onClick={restore}
+                      aria-label={`Undo deleting ${deleted.description}`}
+                    >
+                      Undo
+                    </button>
+                  </div>
+                ) : (
+                  note && <p className="pet-note pet-note--left">{note}</p>
+                )}
+              </div>
+
+              <div className="pet-ledger">{list}</div>
+
+              {matching.length > shown && (
+                <div className="pet-actions pet-actions--center">
+                  <button type="button" className="pet-lcdbutton pet-lcdbutton--quiet" onClick={() => setShown(shown + PAGE)}>
+                    Show {Math.min(PAGE, matching.length - shown)} more
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-          
-          {/* Right Side - Action Button */}
-          <div className="flex-shrink-0 ml-4">
-            {viewMode === 'list' && (
-              <button
-                onClick={handleAddExpense}
-                className="bg-p5-red text-p5-white px-6 py-3 rounded-comic border-comic border-4 border-p5-white hover:bg-p5-yellow hover:text-p5-black hover:border-p5-red focus:outline-none focus:ring-4 focus:ring-p5-yellow focus:ring-offset-2 focus:ring-offset-p5-black flex items-center justify-center font-extrabold uppercase tracking-wider text-sm md:text-base shadow-p5-pop hover:scale-105 hover:shadow-p5 transition-all duration-300 animate-p5-slide-in"
-                style={{ animationDelay: '0.3s' }}
-              >
-                <Icon name="plus" className="w-5 h-5 mr-2" />
-                Add Expense
-              </button>
-            )}
-            
-            {(viewMode === 'add' || viewMode === 'edit') && (
-              <button
-                onClick={handleCancel}
-                className="bg-p5-gray text-p5-white px-6 py-3 rounded-comic border-comic border-4 border-p5-red hover:bg-p5-black hover:border-p5-yellow focus:outline-none focus:ring-4 focus:ring-p5-red focus:ring-offset-2 focus:ring-offset-p5-black flex items-center justify-center font-extrabold uppercase tracking-wider text-sm md:text-base shadow-p5-pop hover:scale-105 transition-all duration-300"
-              >
-                <Icon name="back" className="w-5 h-5 mr-2" />
-                Back to List
-              </button>
-            )}
-          </div>
         </div>
+      </section>
 
-        {/* Subtitle Row - Better positioned */}
-        <div className="flex items-center justify-between">
-          <div className="flex-1">
-            <SpeechBubble variant="default">
-              {getViewModeSubtitle()}
-            </SpeechBubble>
-          </div>
-          {/* Optional: Add some decorative elements on the right */}
-          <div className="hidden md:flex items-center gap-2 ml-4 opacity-30">
-            <div className="w-3 h-3 bg-p5-yellow transform rotate-45"></div>
-            <div className="w-2 h-2 bg-p5-red rounded-full"></div>
-            <div className="w-3 h-3 bg-p5-yellow transform rotate-45"></div>
-          </div>
-        </div>
+      <div className="pet-device__side">
+        <section className="pet-strip pet-ledger__side" aria-label="Selected expense">
+          {(wide && editor) || (
+            <>
+              <div className="pet-strip__head">
+                <h2>Ledger</h2>
+              </div>
+              <p className="pet-empty">
+                {expenses.length
+                  ? 'Pick an expense to change or delete it.'
+                  : 'Logged expenses show up here, grouped by week.'}
+              </p>
+              {expenses.length > 0 && (
+                <dl className="pet-facts">
+                  <div>
+                    <dt>Logged</dt>
+                    <dd>{expenses.length}</dd>
+                  </div>
+                  <div>
+                    <dt>All-time total</dt>
+                    <dd>{formatMoneyExact(expenses.reduce((s, x) => s + x.amount, 0))}</dd>
+                  </div>
+                  <div>
+                    <dt>This week</dt>
+                    <dd>{formatMoneyExact(stats.weekSpent)}</dd>
+                  </div>
+                </dl>
+              )}
+            </>
+          )}
+        </section>
       </div>
-
-      {/* Main Content */}
-      <div className="relative z-10">
-        {viewMode === 'list' && (
-          <ExpenseList
-            onEditExpense={handleEditExpense}
-            onDeleteExpense={handleDeleteExpense}
-            refreshTrigger={refreshTrigger}
-          />
-        )}
-
-        {(viewMode === 'add' || viewMode === 'edit') && (
-          <ExpenseForm
-            expense={selectedExpense}
-            onSave={handleExpenseSaved}
-            onCancel={handleCancel}
-            isEditing={viewMode === 'edit'}
-          />
-        )}
-      </div>
-
-      {/* Delete Confirmation Modal */}
-      <ConfirmationModal
-        isOpen={deleteModal.isOpen}
-        title="Delete Expense"
-        message={
-          deleteModal.expense
-            ? `Are you sure you want to delete "${deleteModal.expense.description}" (${formatAmount(deleteModal.expense.amount)})? This action cannot be undone.`
-            : 'Are you sure you want to delete this expense?'
-        }
-        confirmText="Delete"
-        cancelText="Cancel"
-        onConfirm={confirmDeleteExpense}
-        onCancel={() => setDeleteModal({ isOpen: false, expense: null, isLoading: false })}
-        isLoading={deleteModal.isLoading}
-        type="danger"
-      />
     </div>
   );
 };
 
-export default Expenses; 
+export default Expenses;

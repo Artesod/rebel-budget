@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import angryBunny from '../assets/mascot/angrybunny.gif';
+import happyBunny from '../assets/mascot/happybunny.gif';
 import neutralBunny from '../assets/mascot/neutralbunnyv3.gif';
 import sadBunny from '../assets/mascot/sadbunnyv1.gif';
+import sleepyBunny from '../assets/mascot/sleepybunny.gif';
 
 // Mascot emotion types
 export type MascotEmotion = 
@@ -46,16 +48,14 @@ interface MascotProps {
   className?: string;
 }
 
-// Every emotion resolves to one of the bunny drawings. There is no happy
-// drawing yet: add assets/mascot/happybunny.gif, import it, and point `happy`
-// (the flush mood) at it.
+// Every emotion resolves to one of the available bunny drawings.
 const bunnyByEmotion: Record<MascotEmotion, string> = {
   neutral: neutralBunny,
-  happy: neutralBunny,
+  happy: happyBunny,
   excited: neutralBunny,
   thinking: neutralBunny,
   surprised: neutralBunny,
-  sleepy: neutralBunny,
+  sleepy: sleepyBunny,
   winking: neutralBunny,
   concerned: sadBunny,
   sad: sadBunny,

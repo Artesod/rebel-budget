@@ -28,6 +28,7 @@ export const usePetData = () => {
 
   return {
     expenses: query.data ?? [],
+    budgetHistory: history.data ?? [],
     stats,
     isLoading: query.isLoading,
     isError: query.isError,

@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from 'react-query';
 import { useAuth } from '../../contexts/AuthContext';
 import { expenseAPI } from '../../services/api';
-import { bunnyArt } from '../Mascot';
-import { BUDGET_STATES, BudgetState, moodFor, PetStats } from '../../lib/petStats';
+import Bunny from './Bunny';
+import { BUDGET_STATES, BudgetState, budgetState, dailyAllowance, moodFor, paceLeft, PetStats } from '../../lib/petStats';
 import { formatMoney, formatMoneyExact, MAX_AMOUNT, parseAmount } from '../../lib/money';
 import PixelIcon, { PixelIconName } from './PixelIcon';
 import { PET_EXPENSES_KEY } from './usePetData';
@@ -21,13 +21,18 @@ const STATE_ICON: Record<BudgetState, PixelIconName> = {
 
 const MOOD_WORD: Record<string, string> = { happy: 'pleased', neutral: 'calm', sad: 'worried', angry: 'cross' };
 
+const STATE_RANK: Record<BudgetState, number> = { flush: 0, steady: 1, strained: 2, broke: 3 };
+const worse = (from: BudgetState | null, to: BudgetState | null) =>
+  from !== null && to !== null && STATE_RANK[to] > STATE_RANK[from];
+
 /** How long the save reaction and its Undo stay on the glass. */
 const FEED_MS = 8000;
 
 /** The verdict gives the mood's reason; the meter below carries the totals. */
 export const verdictFor = (stats: PetStats): string => {
   if (stats.state === null || stats.remaining === null) return '';
-  const perDay = formatMoney(Math.floor(Math.max(stats.remaining, 0) / stats.daysLeft));
+  // The same even split the mood rule measures against, so following it keeps the mood.
+  const perDay = formatMoney(Math.floor(dailyAllowance(stats.remaining, stats.daysLeft)));
   const rest = stats.daysLeft === 1 ? 'today' : 'a day';
   switch (stats.state) {
     case 'flush':
@@ -35,9 +40,9 @@ export const verdictFor = (stats: PetStats): string => {
     case 'steady':
       return `On track. About ${perDay} ${rest} keeps us steady.`;
     case 'strained':
-      return `Easy now, we're ahead of pace. Try to stay under ${perDay} ${rest}.`;
+      return `Easy now, we're spending faster than the week allows. Stay under ${perDay} ${rest} and we're back on track.`;
     case 'broke':
-      return "We're over this week. Every dollar we don't spend keeps the gap small. Fresh start Monday.";
+      return `We're ${formatMoney(-stats.remaining)} over. Stick to essentials until Monday and we start fresh.`;
   }
 };
 
@@ -50,7 +55,7 @@ const StateRow: React.FC<{ state: BudgetState | null }> = ({ state }) => (
     {BUDGET_STATES.map((s) => (
       <li key={s} data-lit={s === state}>
         <PixelIcon name={STATE_ICON[s]} pixel={3} />
-        {s}
+        <span>{s}</span>
       </li>
     ))}
   </ul>
@@ -76,6 +81,9 @@ const BudgetMeter: React.FC<MeterProps> = ({ stats, preview, fadeFrom, onChangeB
   const onAfter = overAfter ? 0 : segmentsOn(shown, budget);
   const onBefore = fadeFrom === null || fadeFrom === undefined || fadeFrom < 0 ? on : segmentsOn(fadeFrom, budget);
   const days = stats.daysLeft === 1 ? 'last day' : `${stats.daysLeft} days to go`;
+  // Where an even pace would leave the meter tonight; the mood is judged against it.
+  const paceMark = paceLeft(budget, 8 - stats.daysLeft);
+  const pacePercent = Math.max(0, Math.min(100, (paceMark / budget) * 100));
 
   const label = previewing
     ? overAfter
@@ -84,6 +92,7 @@ const BudgetMeter: React.FC<MeterProps> = ({ stats, preview, fadeFrom, onChangeB
     : over
       ? `${formatMoney(-remaining)} over budget.`
       : `${formatMoney(remaining)} left, ${on} of ${SEGMENTS} segments.`;
+  const paceLabel = over ? '' : ` An even pace leaves ${formatMoney(paceMark)} by tonight.`;
 
   return (
     <div className="pet-meter">
@@ -92,7 +101,8 @@ const BudgetMeter: React.FC<MeterProps> = ({ stats, preview, fadeFrom, onChangeB
           {overAfter ? `${formatMoney(-shown)} over` : `${formatMoney(shown)} left`}
         </span>
         <span className="pet-meter__small">
-          {previewing ? 'after this · ' : ''}of{' '}
+          {previewing ? 'after this · ' : ''}
+          {overAfter ? '' : 'of '}
           {onChangeBudget ? (
             <button
               type="button"
@@ -105,10 +115,16 @@ const BudgetMeter: React.FC<MeterProps> = ({ stats, preview, fadeFrom, onChangeB
           ) : (
             formatMoney(budget)
           )}
+          {overAfter ? ' budget' : ''}
           {previewing ? '' : ` · ${days}`}
         </span>
       </div>
-      <div className="pet-segments" role="img" aria-label={`Budget meter. ${label}`}>
+      <div className="pet-segments" role="img" aria-label={`Budget meter. ${label}${paceLabel}`}>
+        {!over && (
+          <span className="pet-pace" style={{ '--pace': `${pacePercent}%` } as React.CSSProperties} aria-hidden="true">
+            <PixelIcon name="caret" pixel={3} />
+          </span>
+        )}
         {Array.from({ length: SEGMENTS }, (_, i) => (
           <span
             key={i}
@@ -125,16 +141,22 @@ const BudgetMeter: React.FC<MeterProps> = ({ stats, preview, fadeFrom, onChangeB
   );
 };
 
-const BudgetSetup: React.FC<{ current: number | null; onDone: () => void; canCancel: boolean }> = ({ current, onDone, canCancel }) => {
+const BudgetSetup: React.FC<{ current: number | null; onDone: () => void; canCancel: boolean; autoFocus: boolean }> = ({
+  current,
+  onDone,
+  canCancel,
+  autoFocus,
+}) => {
   const { setWeeklyBudget } = useAuth();
   const [raw, setRaw] = useState(current ? String(current) : '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // On a first visit the bunny shows first; focus (and a phone keyboard) only when asked.
   useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -171,6 +193,7 @@ const BudgetSetup: React.FC<{ current: number | null; onDone: () => void; canCan
             inputMode="decimal"
             autoComplete="off"
             placeholder="250"
+            enterKeyHint="done"
             value={raw}
             onChange={(e) => {
               setRaw(e.target.value);
@@ -217,6 +240,10 @@ const LogMode: React.FC<{ stats: PetStats }> = ({ stats }) => {
 
   const amount = parseAmount(rawAmount);
   const overAfter = amount !== null && stats.remaining !== null && stats.remaining - amount < 0;
+  // The mood this expense would leave us in, previewed before saving.
+  const stateAfter =
+    amount !== null && stats.budget !== null ? budgetState(stats.weekSpent + amount, stats.budget, 8 - stats.daysLeft) : stats.state;
+  const moodDrops = worse(stats.state, stateAfter);
 
   const close = () => {
     closeLog();
@@ -242,13 +269,15 @@ const LogMode: React.FC<{ stats: PetStats }> = ({ stats }) => {
     }
     setSaving(true);
     try {
-      const before = { prevXp: stats.xp, prevLevel: stats.level, prevRemaining: stats.remaining };
+      const before = { prevXp: stats.xp, prevLevel: stats.level, prevRemaining: stats.remaining, prevState: stats.state };
       // 'Other' asks the backend to pick the category from the description.
       const created = await expenseAPI.createExpense({ amount, description: description.trim(), category: 'Other' });
       // Refetch first, so the reaction plays against the real new numbers.
       await queryClient.invalidateQueries(PET_EXPENSES_KEY);
       setFeed({ expenseId: created.id, amount, description: description.trim(), ...before, at: Date.now() });
-      close();
+      closeLog();
+      // Undo gets focus so keyboard and screen reader users can reach it in time.
+      setTimeout(() => (document.getElementById('pet-undo') ?? document.getElementById('pet-log-button'))?.focus(), 60);
     } catch {
       setError({ field: 'save', text: "Couldn't save this expense, so nothing was logged. Check your connection and press Save again." });
       setSaving(false);
@@ -258,7 +287,7 @@ const LogMode: React.FC<{ stats: PetStats }> = ({ stats }) => {
   return (
     <div className="pet-screen">
       <div className="pet-log-head">
-        <img src={bunnyArt(moodFor(stats.state))} alt="" />
+        <Bunny key={stateAfter ?? 'none'} mood={moodFor(stateAfter)} />
         <h2 id="pet-log-title">What did we spend?</h2>
       </div>
       <form className="pet-form" onSubmit={submit} onKeyDown={(e) => e.key === 'Escape' && close()} aria-labelledby="pet-log-title" noValidate>
@@ -273,6 +302,7 @@ const LogMode: React.FC<{ stats: PetStats }> = ({ stats }) => {
               inputMode="decimal"
               autoComplete="off"
               placeholder="0.00"
+              enterKeyHint="next"
               value={rawAmount}
               onChange={(e) => {
                 setRawAmount(e.target.value);
@@ -280,6 +310,12 @@ const LogMode: React.FC<{ stats: PetStats }> = ({ stats }) => {
               }}
               aria-invalid={error?.field === 'amount'}
               aria-describedby="pet-log-feedback"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !description.trim()) {
+                  e.preventDefault();
+                  whatRef.current?.focus();
+                }
+              }}
             />
           </div>
         </div>
@@ -291,6 +327,7 @@ const LogMode: React.FC<{ stats: PetStats }> = ({ stats }) => {
             className="pet-input"
             autoComplete="off"
             placeholder="Lunch, bus fare, games…"
+            enterKeyHint="done"
             maxLength={120}
             value={description}
             onChange={(e) => {
@@ -310,6 +347,8 @@ const LogMode: React.FC<{ stats: PetStats }> = ({ stats }) => {
             </p>
           ) : overAfter ? (
             <p className="pet-note pet-note--left">That takes us over this week's budget. You can still save it.</p>
+          ) : moodDrops && stateAfter ? (
+            <p className="pet-note pet-note--left">That tips me from {stats.state} to {stateAfter}. You can still save it.</p>
           ) : null}
         </div>
         <div className="pet-actions">
@@ -341,6 +380,7 @@ const PetScreen: React.FC<PetScreenProps> = ({ stats, isLoading, isError, onRetr
   // Only notes the bunny can back with this week's numbers show on the LCD.
   const [note, setNote] = useState('');
   const [undoing, setUndoing] = useState(false);
+  const [feedHeld, setFeedHeld] = useState(false);
 
   useEffect(() => {
     if (!note) return;
@@ -348,12 +388,17 @@ const PetScreen: React.FC<PetScreenProps> = ({ stats, isLoading, isError, onRetr
     return () => clearTimeout(timer);
   }, [note]);
 
-  // The save reaction and its Undo expire together.
+  // The save reaction and its Undo expire together. While the feed line has
+  // focus or the pointer, the clock stops; letting go gives a fresh window.
   useEffect(() => {
-    if (!feed) return;
-    const timer = setTimeout(() => setFeed(null), Math.max(0, feed.at + FEED_MS - Date.now()));
+    if (!feed || feedHeld) return;
+    const timer = setTimeout(() => setFeed(null), FEED_MS);
     return () => clearTimeout(timer);
-  }, [feed, setFeed]);
+  }, [feed, feedHeld, setFeed]);
+
+  useEffect(() => {
+    if (!feed) setFeedHeld(false);
+  }, [feed]);
 
   const undo = async () => {
     if (!feed) return;
@@ -390,15 +435,18 @@ const PetScreen: React.FC<PetScreenProps> = ({ stats, isLoading, isError, onRetr
 
   const gain = feed ? Math.max(0, stats.xp - feed.prevXp) : 0;
   const leveled = !!feed && stats.level > feed.prevLevel;
-  const feedLine = feed
-    ? `Logged ${formatMoneyExact(feed.amount)} for ${feed.description}. ${
-        leveled
-          ? `+${gain} XP, and that's level ${stats.level}!`
-          : gain > 0
-            ? `+${gain} XP.`
-            : "Today's XP is maxed, but it still counts toward the week."
-      }`
-    : '';
+  const dropped = !!feed && worse(feed.prevState, stats.state);
+  const xpPart = leveled
+    ? `+${gain} XP, and that's level ${stats.level}!`
+    : gain > 0
+      ? `+${gain} XP`
+      : "Today's XP is maxed, but it still counts";
+  // When the number hurts, the habit still gets the credit, and it gets it first.
+  const feedLine = !feed
+    ? ''
+    : dropped
+      ? `${xpPart} for keeping count. Logged ${formatMoneyExact(feed.amount)} for ${feed.description}.`
+      : `Logged ${formatMoneyExact(feed.amount)} for ${feed.description}. ${xpPart}${leveled || gain === 0 ? '' : '.'}`;
 
 
   // LOG pressed before a budget exists: send the user to the budget field.
@@ -422,7 +470,7 @@ const PetScreen: React.FC<PetScreenProps> = ({ stats, isLoading, isError, onRetr
       <div className="pet-screen">
         <StateRow state={null} />
         <div className="pet-stage">
-          <img className="pet-bunny" src={bunnyArt('sad')} alt="Budget bunny, looking worried" />
+          <Bunny className="pet-bunny" mood="sad" alt="Budget bunny, looking worried" />
         </div>
         <p className="pet-verdict" role="alert">
           Can't reach the server, so I can't count this week yet.
@@ -442,7 +490,7 @@ const PetScreen: React.FC<PetScreenProps> = ({ stats, isLoading, isError, onRetr
     body = (
       <div className="pet-screen">
         <div className="pet-stage">
-          <img className="pet-bunny" src={bunnyArt('neutral')} alt="Budget bunny, looking calm" />
+          <Bunny className="pet-bunny" mood="neutral" alt="Budget bunny, looking calm" />
         </div>
         <p className="pet-verdict">
           {!needsBudget
@@ -451,7 +499,12 @@ const PetScreen: React.FC<PetScreenProps> = ({ stats, isLoading, isError, onRetr
               ? 'First, a weekly budget. Then we can log.'
               : "Hi! I'm your budget bunny. How much can we spend each week?"}
         </p>
-        <BudgetSetup current={stats.budget} canCancel={!needsBudget} onDone={() => setEditingBudget(false)} />
+        <BudgetSetup
+          current={stats.budget}
+          canCancel={!needsBudget}
+          autoFocus={!needsBudget || isLogging}
+          onDone={() => setEditingBudget(false)}
+        />
       </div>
     );
   } else {
@@ -459,12 +512,21 @@ const PetScreen: React.FC<PetScreenProps> = ({ stats, isLoading, isError, onRetr
       <div className="pet-screen">
         <StateRow state={stats.state} />
         <div className="pet-stage">
-          <img
+          <Bunny
             key={`bunny-${feed?.at ?? 'idle'}`}
-            className={`pet-bunny${feed && stats.state !== 'broke' ? ' pet-bunny--hop' : ''}`}
-            src={bunnyArt(mood)}
+            className={`pet-bunny${feed && !dropped && stats.state !== 'broke' ? ' pet-bunny--hop' : ''}`}
+            mood={mood}
             alt={`Budget bunny, looking ${MOOD_WORD[mood] ?? 'calm'}`}
           />
+          {stats.state === 'flush' && (
+            <span className="pet-sparkles" aria-hidden="true">
+              {[0, 1, 2, 3].map((i) => (
+                <span key={i} className="pet-sparkle" style={{ '--s': i } as React.CSSProperties}>
+                  <PixelIcon name="sparkle" pixel={3} />
+                </span>
+              ))}
+            </span>
+          )}
           {feed && gain > 0 && (
             <span key={`stamp-${feed.at}`} className={`pet-stamp${leveled ? ' pet-stamp--level' : ''}`} aria-hidden="true">
               {leveled ? `Level ${stats.level}!` : `+${gain} XP`}
@@ -477,9 +539,22 @@ const PetScreen: React.FC<PetScreenProps> = ({ stats, isLoading, isError, onRetr
             {verdictFor(stats)}
           </p>
           {feed ? (
-            <div className="pet-feedline">
+            <div
+              className="pet-feedline"
+              onMouseEnter={() => setFeedHeld(true)}
+              onMouseLeave={() => setFeedHeld(false)}
+              onFocus={() => setFeedHeld(true)}
+              onBlur={() => setFeedHeld(false)}
+            >
               <p className="pet-note">{feedLine}</p>
-              <button type="button" className="pet-lcdbutton pet-lcdbutton--quiet pet-lcdbutton--small" onClick={undo} disabled={undoing}>
+              <button
+                id="pet-undo"
+                type="button"
+                className="pet-lcdbutton pet-lcdbutton--quiet pet-lcdbutton--small"
+                onClick={undo}
+                disabled={undoing}
+                aria-label={`Undo logging ${formatMoneyExact(feed.amount)} for ${feed.description}`}
+              >
                 {undoing ? 'Undoing…' : 'Undo'}
               </button>
             </div>

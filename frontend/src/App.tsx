@@ -11,6 +11,7 @@ import MascotDemo from './components/MascotDemo';
 import aiIntegration from './services/aiIntegrationService';
 import { PetUIProvider, usePetUI } from './components/pet/PetUIContext';
 import { ButtonDeck, TopBar } from './components/pet/Shell';
+import BootScreen from './components/pet/BootScreen';
 import './index.css';
 import './components/pet/pet.css';
 
@@ -18,7 +19,7 @@ const queryClient = new QueryClient();
 
 // Inner App component that uses the mascot context
 const AppContent = () => {
-  const { closeChat, closeLog } = usePetUI();
+  const { closeChat, closeLog, booting, setBooting } = usePetUI();
   const mascot = useMascotContext();
   const { isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
@@ -40,10 +41,6 @@ const AppContent = () => {
     }
   }, [location.pathname, closeLog, closeChat]);
 
-  const handleLoginSuccess = () => {
-    mascot.showMessage("Welcome to Rebel Budget! I'm here to help you manage your money!", 'excited', 'celebrating');
-  };
-
   // Show minimal loading screen while checking authentication
   if (isLoading) {
     return <div className="pet-app" />;
@@ -51,14 +48,20 @@ const AppContent = () => {
 
   // Show login screen if not authenticated
   if (!isAuthenticated) {
-    return <Login onLoginSuccess={handleLoginSuccess} />;
+    return <Login />;
+  }
+
+  // A fresh sign-in boots the device before the app appears.
+  if (booting) {
+    return <BootScreen onDone={() => setBooting(false)} />;
   }
   
   return (
     <div className="pet-app">
       <TopBar />
       
-      <main className={`pet-main ${location.pathname === '/' ? 'pet-main--home' : 'pet-main--page font-comic'}`}>
+      {/* Pocket Pet screens sit on the device; legacy pages keep their old frame until migrated. */}
+      <main className={`pet-main ${['/', '/expenses', '/analytics'].includes(location.pathname) ? 'pet-main--home' : 'pet-main--page font-comic'}`}>
           <Routes>
             <Route path="/" element={
               <ProtectedRoute>

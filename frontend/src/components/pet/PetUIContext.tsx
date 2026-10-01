@@ -1,4 +1,5 @@
 import React, { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import { BudgetState } from '../../lib/petStats';
 
 export interface ChatLine {
   id: string;
@@ -15,6 +16,7 @@ export interface Feed {
   prevXp: number;
   prevLevel: number;
   prevRemaining: number | null;
+  prevState: BudgetState | null;
   at: number;
 }
 
@@ -30,6 +32,9 @@ interface PetUIContextType {
   setChatLines: React.Dispatch<React.SetStateAction<ChatLine[]>>;
   feed: Feed | null;
   setFeed: (feed: Feed | null) => void;
+  /** Set by a sign-in or set-up in this tab; the device boots before the app shows. */
+  booting: boolean;
+  setBooting: (booting: boolean) => void;
 }
 
 const PetUIContext = createContext<PetUIContextType | undefined>(undefined);
@@ -39,6 +44,7 @@ export const PetUIProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatLines, setChatLines] = useState<ChatLine[]>([]);
   const [feed, setFeed] = useState<Feed | null>(null);
+  const [booting, setBooting] = useState(false);
 
   // The LCD shows one mode at a time.
   const openLog = useCallback(() => {
@@ -53,8 +59,8 @@ export const PetUIProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const closeChat = useCallback(() => setIsChatOpen(false), []);
 
   const value = useMemo(
-    () => ({ isLogging, openLog, closeLog, isChatOpen, openChat, closeChat, chatLines, setChatLines, feed, setFeed }),
-    [isLogging, openLog, closeLog, isChatOpen, openChat, closeChat, chatLines, feed]
+    () => ({ isLogging, openLog, closeLog, isChatOpen, openChat, closeChat, chatLines, setChatLines, feed, setFeed, booting, setBooting }),
+    [isLogging, openLog, closeLog, isChatOpen, openChat, closeChat, chatLines, feed, booting]
   );
 
   return <PetUIContext.Provider value={value}>{children}</PetUIContext.Provider>;

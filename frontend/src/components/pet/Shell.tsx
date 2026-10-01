@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { bunnyArt } from '../Mascot';
+import Bunny from './Bunny';
 import { moodFor } from '../../lib/petStats';
 import PixelIcon from './PixelIcon';
 import { usePetUI } from './PetUIContext';
@@ -33,7 +33,7 @@ export const TopBar: React.FC = () => {
       </Link>
       {!onHome && stats.state && (
         <Link to="/" className="pet-chip" aria-label={`Budget mood: ${stats.state}. Go home.`}>
-          <img src={bunnyArt(moodFor(stats.state))} alt="" />
+          <Bunny mood={moodFor(stats.state)} />
           <span className="pet-chip__word">{stats.state}</span>
         </Link>
       )}

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { aiAPI } from '../../services/api';
-import { bunnyArt } from '../Mascot';
+import Bunny from './Bunny';
 import { moodFor, PetStats } from '../../lib/petStats';
 import { formatMoney } from '../../lib/money';
 import { ChatLine, usePetUI } from './PetUIContext';
@@ -73,7 +73,7 @@ const TalkMode: React.FC<{ stats: PetStats }> = ({ stats }) => {
   return (
     <div className="pet-screen pet-screen--talk" onKeyDown={(e) => e.key === 'Escape' && close()}>
       <div className="pet-talk-head">
-        <img src={bunnyArt(moodFor(stats.state))} alt="" />
+        <Bunny mood={moodFor(stats.state)} />
         <h2 id="pet-talk-title">Talk to me</h2>
         <button type="button" className="pet-lcdbutton pet-lcdbutton--quiet pet-lcdbutton--small" onClick={close}>
           Close

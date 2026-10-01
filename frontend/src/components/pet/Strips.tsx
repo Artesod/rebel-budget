@@ -98,15 +98,16 @@ export const ProgressStrip: React.FC<{ stats: PetStats }> = ({ stats }) => {
           How my mood and XP work
         </summary>
         <p>
-          My mood compares this week's spending with a steady pace: your weekly budget spread evenly over 7 days,
-          Monday to Sunday.
+          My mood compares this week's spending with an even pace: your weekly budget spread over 7 days, Monday to
+          Sunday. The small mark above the meter shows where that pace leaves us tonight.
         </p>
         <ul>
           <li>Flush: we've spent half the pace or less.</li>
-          <li>Steady: we're under the pace.</li>
-          <li>Strained: we're ahead of the pace, or less than 15% of the budget is left.</li>
+          <li>Steady: we're within a day's allowance of the pace.</li>
+          <li>Strained: we're more than a day's allowance ahead of the pace.</li>
           <li>Broke: we're over the weekly budget.</li>
         </ul>
+        <p>Spend no more than the daily amount I suggest and I'll stay steady.</p>
         <p>XP comes from logging:</p>
         <ul>
           <li>
