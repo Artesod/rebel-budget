@@ -215,7 +215,7 @@ const ExpenseForm: React.FC<ExpenseFormProps> = ({
       // The mascot message is already handled by the AI integration service
     } catch (err) {
       console.error('AI categorization failed:', err);
-      showMessage("Hmm, I'm having trouble analyzing that. You can choose the category manually!", 'concerned', 'helping');
+      showMessage("Hmm, I'm having trouble analyzing that. You can choose the category manually!", 'sad', 'helping');
     } finally {
       setIsLoadingAI(false);
     }
@@ -234,7 +234,7 @@ const ExpenseForm: React.FC<ExpenseFormProps> = ({
       if (aiConfidence > 0.7) {
         showMessage('Excellent! I was confident about that one!', 'happy', 'celebrating');
       } else {
-        showMessage('Thanks for trusting my suggestion!', 'winking', 'speaking');
+        showMessage('Thanks for trusting my suggestion!', 'happy', 'speaking');
       }
     }
   };

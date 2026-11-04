@@ -100,7 +100,7 @@ const AIChat: React.FC = () => {
         changeEmotion('happy');
         changeState('celebrating');
       } else if (response.includes('careful') || response.includes('concerned') || response.includes('reduce')) {
-        changeEmotion('concerned');
+        changeEmotion('sad');
         changeState('warning');
       } else {
         changeEmotion('neutral');
@@ -119,7 +119,7 @@ const AIChat: React.FC = () => {
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, errorMessage]);
-      changeEmotion('concerned');
+      changeEmotion('sad');
       changeState('warning');
     } finally {
       setIsLoading(false);

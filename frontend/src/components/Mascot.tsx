@@ -7,16 +7,12 @@ import sleepyBunny from '../assets/mascot/sleepybunny.gif';
 
 // Mascot emotion types
 export type MascotEmotion = 
-  | 'neutral' 
-  | 'happy' 
-  | 'excited' 
-  | 'concerned' 
-  | 'thinking' 
-  | 'surprised' 
-  | 'sad' 
-  | 'angry' 
-  | 'sleepy' 
-  | 'winking';
+  | 'neutral'
+  | 'happy'
+  | 'sad'
+  | 'angry'
+  | 'sleepy'
+  | 'thinking';
 
 // Mascot state types
 export type MascotState = 
@@ -52,14 +48,11 @@ interface MascotProps {
 const bunnyByEmotion: Record<MascotEmotion, string> = {
   neutral: neutralBunny,
   happy: happyBunny,
-  excited: neutralBunny,
-  thinking: neutralBunny,
-  surprised: neutralBunny,
-  sleepy: sleepyBunny,
-  winking: neutralBunny,
-  concerned: sadBunny,
   sad: sadBunny,
-  angry: angryBunny
+  angry: angryBunny,
+  sleepy: sleepyBunny,
+  // TODO: swap in the dedicated thinking sprite once it exists.
+  thinking: neutralBunny
 };
 
 export const bunnyArt = (emotion: MascotEmotion) => bunnyByEmotion[emotion];

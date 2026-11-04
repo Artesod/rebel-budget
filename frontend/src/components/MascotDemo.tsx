@@ -14,11 +14,11 @@ export const MascotDemo = () => {
     },
     {
       name: 'Budget Warning',
-      action: () => mascot.showMessage("Careful! You're approaching your monthly budget limit.", 'concerned', 'warning')
+      action: () => mascot.showMessage("Careful! You're approaching your monthly budget limit.", 'sad', 'warning')
     },
     {
       name: 'Celebration',
-      action: () => mascot.showMessage("Great job! You saved $200 this month!", 'excited', 'celebrating')
+      action: () => mascot.showMessage("Great job! You saved $200 this month!", 'happy', 'celebrating')
     },
     {
       name: 'Thinking',
@@ -26,11 +26,11 @@ export const MascotDemo = () => {
     },
     {
       name: 'Surprise',
-      action: () => mascot.showMessage("Wow! Your investment portfolio grew by 15%!", 'surprised', 'speaking')
+      action: () => mascot.showMessage("Wow! Your investment portfolio grew by 15%!", 'happy', 'speaking')
     }
   ];
 
-  const emotions: MascotEmotion[] = ['neutral', 'happy', 'excited', 'concerned', 'thinking', 'surprised', 'sad', 'angry', 'sleepy', 'winking'];
+  const emotions: MascotEmotion[] = ['neutral', 'happy', 'sad', 'angry', 'sleepy', 'thinking'];
   const states: MascotState[] = ['idle', 'speaking', 'listening', 'celebrating', 'warning', 'helping'];
 
   return (

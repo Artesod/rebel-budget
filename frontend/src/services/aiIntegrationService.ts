@@ -101,7 +101,7 @@ class AIIntegrationService {
         type: 'warning',
         title: 'High Spending Alert!',
         message: `You've spent $${context.monthlySpending.toFixed(2)} this month. Consider reviewing your ${context.topCategory} expenses.`,
-        emotion: 'concerned',
+        emotion: 'sad',
         state: 'warning',
         priority: 4
       });
@@ -113,7 +113,7 @@ class AIIntegrationService {
         type: 'warning',
         title: 'Spending Trend Alert',
         message: `Your spending has increased by ${context.trends.percentage.toFixed(1)}% compared to last month!`,
-        emotion: 'concerned',
+        emotion: 'sad',
         state: 'warning',
         priority: 5
       });
@@ -137,7 +137,7 @@ class AIIntegrationService {
         type: 'achievement',
         title: 'Tracking Master!',
         message: `Amazing! You've tracked ${context.expenseCount} expenses this month. You're a financial warrior!`,
-        emotion: 'excited',
+        emotion: 'happy',
         state: 'celebrating',
         priority: 3
       });
@@ -149,7 +149,7 @@ class AIIntegrationService {
         type: 'celebration',
         title: 'Frugal Hero!',
         message: `Your daily average of $${context.avgDailySpend.toFixed(2)} shows great financial discipline!`,
-        emotion: 'winking',
+        emotion: 'happy',
         state: 'celebrating',
         priority: 2
       });
@@ -202,13 +202,13 @@ class AIIntegrationService {
     if (expense.amount > 100) {
       this.mascotCallbacks.showMessage(
         `Whoa! That's a big expense in ${expense.category}. Make sure it's worth it!`,
-        'surprised',
+        'sad',
         'warning'
       );
     } else if (expense.category === 'Investment') {
       this.mascotCallbacks.showMessage(
         'Smart move! Investing in your future is always wise!',
-        'excited',
+        'happy',
         'celebrating'
       );
     } else {
@@ -235,7 +235,7 @@ class AIIntegrationService {
       case 'expenses':
         this.mascotCallbacks.showMessage(
           'Ready to track some expenses? I can help suggest categories!',
-          'excited',
+          'happy',
           'helping'
         );
         break;
@@ -277,7 +277,7 @@ class AIIntegrationService {
         if (response.response.includes('great') || response.response.includes('good')) {
           this.mascotCallbacks.changeEmotion('happy');
         } else if (response.response.includes('concerned') || response.response.includes('careful')) {
-          this.mascotCallbacks.changeEmotion('concerned');
+          this.mascotCallbacks.changeEmotion('sad');
         } else {
           this.mascotCallbacks.changeEmotion('thinking');
         }
@@ -342,7 +342,7 @@ class AIIntegrationService {
     if (context.expenseCount === 10) {
       this.mascotCallbacks.showMessage(
         '🎉 Achievement Unlocked: First 10 expenses tracked! You\'re on your way to financial mastery!',
-        'excited',
+        'happy',
         'celebrating'
       );
     }
@@ -351,7 +351,7 @@ class AIIntegrationService {
     if (context.avgDailySpend < 30 && context.expenseCount > 5) {
       this.mascotCallbacks.showMessage(
         '🏆 Frugal Master! Your daily spending is impressively low. Keep up the great work!',
-        'winking',
+        'happy',
         'celebrating'
       );
     }
@@ -360,7 +360,7 @@ class AIIntegrationService {
     if (context.expenseCount >= 30) {
       this.mascotCallbacks.showMessage(
         '👑 Tracking Champion! You\'ve become a true expense tracking master!',
-        'excited',
+        'happy',
         'celebrating'
       );
     }
