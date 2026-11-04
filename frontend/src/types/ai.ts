@@ -1,5 +1,23 @@
+export interface ChatHistoryMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export interface ChatMessage {
   message: string;
+  /** Earlier messages, oldest first, so follow-up answers have context. The backend accepts up to 10. */
+  history?: ChatHistoryMessage[];
+  /** The browser's local time, like 2026-11-03T18:40:00, so "today" and "this week" match the dashboard. */
+  client_now?: string;
+}
+
+/** An expense the assistant prepared. Nothing is saved until the user presses Save. */
+export interface ExpenseDraft {
+  amount: number;
+  description: string;
+  category: string;
+  /** Local time, like 2026-11-03T18:40:00. */
+  date: string;
 }
 
 export interface ChatResponse {
@@ -9,6 +27,7 @@ export interface ChatResponse {
     expense_count?: number;
     top_categories?: Record<string, number>;
   };
+  expense_draft?: ExpenseDraft | null;
 }
 
 export interface InsightsResponse {

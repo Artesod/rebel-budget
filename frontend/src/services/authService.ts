@@ -1,3 +1,4 @@
+import { clearAllChats } from '../lib/chatStorage';
 // Authentication types
 export interface User {
   id: number;
@@ -55,6 +56,8 @@ class TokenManager {
   static removeToken(): void {
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
+    // Signed out, so the stored Talk conversation goes too.
+    clearAllChats();
   }
 
   static setUser(user: User): void {

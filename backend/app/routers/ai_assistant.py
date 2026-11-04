@@ -1,60 +1,81 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
-from typing import Dict, Any, List
-from datetime import datetime, timedelta
+from pydantic import BaseModel, Field
+from typing import Dict, Any, List, Literal, Optional
+from datetime import datetime, timedelta, timezone
 
 from ..models.database import get_db
 from ..models.expense import Expense
 from ..services.ai_service import get_financial_insights, chat_with_assistant
-from ..utils.security import get_current_user
+from ..utils.security import get_current_user, ai_rate_limit
 
 router = APIRouter(prefix="/ai", tags=["ai-assistant"])
 
+# Matches the maxLength on the chat input in the frontend (TalkMode.tsx).
+MAX_CHAT_MESSAGE_CHARS = 500
+# Earlier messages sent with each chat request, so follow-up answers have context.
+MAX_HISTORY_MESSAGES = 10
+MAX_HISTORY_MESSAGE_CHARS = 2000
+# Furthest any timezone is from UTC, plus slack for clock drift.
+MAX_CLIENT_CLOCK_SKEW = timedelta(hours=15)
+
+class ChatHistoryMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=MAX_HISTORY_MESSAGE_CHARS)
+
 class ChatMessage(BaseModel):
-    message: str
+    message: str = Field(min_length=1, max_length=MAX_CHAT_MESSAGE_CHARS)
+    history: List[ChatHistoryMessage] = Field(default_factory=list, max_length=MAX_HISTORY_MESSAGES)
+    # The browser's local time, like 2026-11-03T18:40:00, so "today" and
+    # "this week" match the dashboard even if the server is in another timezone.
+    client_now: Optional[str] = None
+
+class ExpenseDraft(BaseModel):
+    amount: float
+    description: str
+    category: str
+    date: str
 
 class ChatResponse(BaseModel):
     response: str
     context: Dict[str, Any] = {}
+    # An expense the assistant prepared. The app shows it with Save and Cancel buttons.
+    expense_draft: Optional[ExpenseDraft] = None
 
 class InsightsResponse(BaseModel):
     insights: List[str]
     recommendations: List[str]
     summary: Dict[str, Any]
 
+def user_local_now(client_now: Optional[str]) -> datetime:
+    """The user's local time from the browser, or server time if missing or implausible."""
+    if client_now:
+        try:
+            parsed = datetime.fromisoformat(client_now).replace(tzinfo=None)
+            utc_now = datetime.now(timezone.utc).replace(tzinfo=None)
+            if abs(parsed - utc_now) <= MAX_CLIENT_CLOCK_SKEW:
+                return parsed.replace(microsecond=0)
+        except ValueError:
+            pass
+    return datetime.now().replace(microsecond=0)
+
 @router.post("/chat", response_model=ChatResponse)
 async def chat(
-    message: ChatMessage, 
+    message: ChatMessage,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(ai_rate_limit)
 ):
-    """Chat with the AI financial assistant"""
-    
-    # Get recent expenses for context
-    thirty_days_ago = datetime.now() - timedelta(days=30)
-    recent_expenses = db.query(Expense).filter(
-        Expense.user_id == current_user["user_id"],
-        Expense.date >= thirty_days_ago
-    ).all()
-    
-    # Create context from recent expenses
-    context = {}
-    if recent_expenses:
-        total_spent = sum(expense.amount for expense in recent_expenses)
-        categories = {}
-        for expense in recent_expenses:
-            categories[expense.category] = categories.get(expense.category, 0) + expense.amount
-        
-        context = {
-            "total_spent_30_days": total_spent,
-            "expense_count": len(recent_expenses),
-            "top_categories": dict(sorted(categories.items(), key=lambda x: x[1], reverse=True)[:3])
-        }
-    
-    response = await chat_with_assistant(message.message, context)
-    
-    return ChatResponse(response=response, context=context)
+    """Chat with the AI assistant. It can look up the user's own data and draft expenses."""
+
+    result = await chat_with_assistant(
+        message.message,
+        [m.model_dump() for m in message.history],
+        db,
+        current_user["user_id"],
+        user_local_now(message.client_now),
+    )
+
+    return ChatResponse(response=result.reply, expense_draft=result.expense_draft)
 
 @router.get("/insights", response_model=InsightsResponse)
 async def get_insights(
@@ -113,7 +134,10 @@ async def get_insights(
     )
 
 @router.post("/categorize")
-async def categorize_description(description: str):
+async def categorize_description(
+    description: str,
+    current_user: dict = Depends(ai_rate_limit)
+):
     """Get AI-suggested category for an expense description"""
     
     from ..services.ai_service import categorize_expense

@@ -135,7 +135,7 @@ export const aiAPI = {
   // Get category suggestion
   categorizeDescription: (description: string) => {
     const params = new URLSearchParams({ description });
-    return apiRequest<CategorySuggestion>(`/ai/categorize?${params}`);
+    return apiRequest<CategorySuggestion>(`/ai/categorize?${params}`, { method: 'POST' });
   },
 };
 

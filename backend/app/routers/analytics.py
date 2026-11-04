@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 from ..models.database import get_db
 from ..models.expense import Expense
+from ..utils.security import get_current_user
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -31,13 +32,15 @@ class AnalyticsOverview(BaseModel):
 @router.get("/overview", response_model=AnalyticsOverview)
 async def get_analytics_overview(
     months: int = Query(6, ge=1, le=12),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
 ):
     """Get comprehensive analytics overview"""
     
     # Get expenses from the specified number of months
     start_date = datetime.now() - timedelta(days=months * 30)
     expenses = db.query(Expense).filter(
+        Expense.user_id == current_user["user_id"],
         Expense.date >= start_date
     ).all()
     
@@ -107,12 +110,14 @@ async def get_analytics_overview(
 async def get_category_analysis(
     category: str,
     days: int = Query(90, ge=1, le=365),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
 ):
     """Get detailed analysis for a specific category"""
     
     start_date = datetime.now() - timedelta(days=days)
     expenses = db.query(Expense).filter(
+        Expense.user_id == current_user["user_id"],
         Expense.category == category,
         Expense.date >= start_date
     ).all()
@@ -144,12 +149,14 @@ async def get_category_analysis(
 @router.get("/trends/daily")
 async def get_daily_trends(
     days: int = Query(30, ge=7, le=90),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
 ):
     """Get daily spending trends"""
     
     start_date = datetime.now() - timedelta(days=days)
     expenses = db.query(Expense).filter(
+        Expense.user_id == current_user["user_id"],
         Expense.date >= start_date
     ).all()
     

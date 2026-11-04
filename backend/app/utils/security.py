@@ -191,6 +191,24 @@ async def get_current_user_optional(credentials: Optional[HTTPAuthorizationCrede
         log_security_event("AUTH_DEBUG", None, f"Optional auth failed: {str(e)}")
         return None
 
+# Separate limiter for AI routes so OpenAI calls are capped per user,
+# independent of the general per-IP limiter above.
+ai_rate_limiter = RateLimit()
+AI_REQUESTS_PER_HOUR = int(os.getenv("AI_REQUESTS_PER_HOUR", "30"))
+
+async def ai_rate_limit(current_user: dict = Depends(get_current_user)):
+    """Require login and cap AI requests per user per hour.
+
+    Returns the current user so routes can use this in place of get_current_user.
+    Counts live in memory: they reset on restart and are not shared across workers.
+    """
+    ai_rate_limiter.check_rate_limit(
+        f"ai:{current_user['user_id']}",
+        max_requests=AI_REQUESTS_PER_HOUR,
+        window_minutes=60,
+    )
+    return current_user
+
 async def rate_limit_check(request: Request):
     """Rate limiting dependency"""
     client_ip = request.client.host
