@@ -4,6 +4,7 @@ import happyBunny from '../assets/mascot/happybunny.gif';
 import neutralBunny from '../assets/mascot/neutralbunnyv3.gif';
 import sadBunny from '../assets/mascot/sadbunnyv1.gif';
 import sleepyBunny from '../assets/mascot/sleepybunny.gif';
+import thinkingBunny from '../assets/mascot/thinkingbunny.gif';
 
 // Mascot emotion types
 export type MascotEmotion = 
@@ -51,8 +52,7 @@ const bunnyByEmotion: Record<MascotEmotion, string> = {
   sad: sadBunny,
   angry: angryBunny,
   sleepy: sleepyBunny,
-  // TODO: swap in the dedicated thinking sprite once it exists.
-  thinking: neutralBunny
+  thinking: thinkingBunny
 };
 
 export const bunnyArt = (emotion: MascotEmotion) => bunnyByEmotion[emotion];

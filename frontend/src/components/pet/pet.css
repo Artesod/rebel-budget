@@ -765,6 +765,50 @@
 .pet-talk-head img {
   width: 48px;
 }
+/* holds the bunny and, while an answer is on its way, its thought bubble */
+.pet-talk-bunny {
+  position: relative;
+  flex: none;
+}
+.pet-talk-bunny .pet-thought {
+  position: absolute;
+  left: 22px;
+  top: -14px;
+}
+
+/* pixel thought bubble: ink outline, LCD fill, dots light up in turn */
+.pet-thought__ink {
+  fill: var(--pet-ink);
+}
+.pet-thought__fill {
+  fill: var(--pet-lcd-hi);
+}
+/* 4 beats: no dots, one, two, three */
+.pet-thought__dot {
+  fill: var(--pet-ink);
+  animation: 1.6s steps(1) infinite;
+}
+.pet-thought__dot--1 {
+  animation-name: pet-thought-dot-1;
+}
+.pet-thought__dot--2 {
+  animation-name: pet-thought-dot-2;
+}
+.pet-thought__dot--3 {
+  animation-name: pet-thought-dot-3;
+}
+@keyframes pet-thought-dot-1 {
+  0% { opacity: 0; }
+  25%, 100% { opacity: 1; }
+}
+@keyframes pet-thought-dot-2 {
+  0% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+@keyframes pet-thought-dot-3 {
+  0% { opacity: 0; }
+  75%, 100% { opacity: 1; }
+}
 .pet-talk-head h2 {
   margin: 0;
   flex: 1;
@@ -1902,6 +1946,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pet-zzz svg,
+  .pet-thought__dot,
   .pet-boot--sweep .pet-boot__seg,
   .pet-boot__brand svg,
   .pet-boot__bunny {

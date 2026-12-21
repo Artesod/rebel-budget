@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from 'react-query';
 import { aiAPI, expenseAPI } from '../../services/api';
 import Bunny from './Bunny';
+import ThoughtBubble from './ThoughtBubble';
 import { moodFor, PetStats } from '../../lib/petStats';
 import { formatMoney } from '../../lib/money';
 import { historyFor, localIsoString } from '../../lib/chatHistory';
@@ -181,7 +182,10 @@ const TalkMode: React.FC<{ stats: PetStats }> = ({ stats }) => {
   return (
     <div className="pet-screen pet-screen--talk" onKeyDown={(e) => e.key === 'Escape' && close()}>
       <div className="pet-talk-head">
-        <Bunny mood={moodFor(stats.state)} />
+        <span className="pet-talk-bunny">
+          <Bunny mood={waiting ? 'thinking' : moodFor(stats.state)} />
+          {waiting && <ThoughtBubble />}
+        </span>
         <h2 id="pet-talk-title">Talk to me</h2>
         <button type="button" className="pet-lcdbutton pet-lcdbutton--quiet pet-lcdbutton--small" onClick={close}>
           Close
