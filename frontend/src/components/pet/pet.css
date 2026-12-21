@@ -118,6 +118,40 @@
   flex: 1;
 }
 
+/* Offline note and iPhone install hint, under the top bar. */
+.pet-notice {
+  margin: 0;
+  padding: 8px 16px;
+  background: var(--pet-shell-deep);
+  color: var(--pet-chrome);
+  font-family: var(--pet-font-lcd);
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+.pet-notice--hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--pet-ground);
+}
+.pet-notice--toast {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+}
+.pet-notice--hint p {
+  flex: 1;
+  margin: 0;
+}
+.pet-notice--hint .pet-textbutton {
+  flex: none;
+}
+
 .pet-textbutton {
   font-family: var(--pet-font-lcd);
   font-size: 1.125rem;

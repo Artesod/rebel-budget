@@ -1,0 +1,48 @@
+{
+  "name": "Rebel Budget",
+  "short_name": "Rebel Budget",
+  "description": "Track your spending against a weekly budget with your pocket bunny.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111111",
+  "theme_color": "#a3262a",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Log expense",
+      "short_name": "Log",
+      "description": "Open straight into logging an expense",
+      "url": "/?open=log",
+      "icons": [{ "src": "icons/shortcut-log.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Talk",
+      "short_name": "Talk",
+      "description": "Open the chat",
+      "url": "/?open=talk",
+      "icons": [{ "src": "icons/shortcut-talk.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ]
+}
