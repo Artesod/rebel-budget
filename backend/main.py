@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from app.routers import expenses, ai_assistant, analytics, auth, admin
 from app.models.database import engine, Base, ensure_user_columns
 from app.services.ai_service import categorize_expense
@@ -30,12 +30,19 @@ if use_https:
     # HTTPS redirect middleware
     app.add_middleware(HTTPSRedirectMiddleware)
     
-    # Trusted host middleware for production
-    allowed_hosts = os.getenv("ALLOWED_HOSTS", "localhost").split(",")
+    # Trusted host middleware for production. Render sets
+    # RENDER_EXTERNAL_HOSTNAME (e.g. rebel-budget.onrender.com) on its own,
+    # so ALLOWED_HOSTS is only needed for extra domains.
+    allowed_hosts = (
+        os.getenv("ALLOWED_HOSTS") or os.getenv("RENDER_EXTERNAL_HOSTNAME") or "localhost"
+    ).split(",")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
-# Configure CORS
-cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+# Configure CORS. On Render the frontend is served from the same address,
+# which Render provides as RENDER_EXTERNAL_URL.
+cors_origins = (
+    os.getenv("CORS_ORIGINS") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:3000"
+).split(",")
 print(f"🌐 CORS Origins configured: {cors_origins}")
 
 app.add_middleware(
@@ -74,7 +81,14 @@ async def add_security_headers(request: Request, call_next):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"
+        # Google Fonts is loaded from index.html, so its two hosts are allowed.
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com; "
+            "img-src 'self' data: blob:"
+        )
     
     return response
 
@@ -86,25 +100,35 @@ app.include_router(ai_assistant.router, prefix="/api/v1")
 app.include_router(analytics.router, prefix="/api/v1")
 
 
-# Static files and frontend serving (only if built frontend exists)
-static_dir = Path("static")
-static_files_dir = Path("static/static")
-index_file = Path("static/index.html")
-
-if static_dir.exists() and static_files_dir.exists() and index_file.exists():
-    # Mount static files (CSS, JS, images) - React build puts files in static/css and static/js
-    app.mount("/static", StaticFiles(directory="static/static"), name="static")
-    
-    # Serve React app for all non-API routes
-    @app.get("/{full_path:path}")
-    async def serve_react_app(request: Request, full_path: str):
-        # If it's an API route, let it pass through
-        if full_path.startswith("api/"):
-            return {"error": "API endpoint not found"}
-        
-        # For all other routes, serve the React app
-        return FileResponse("static/index.html")
-
+# Registered before the frontend catch-all below, which would otherwise
+# answer this path itself.
 @app.get("/api/health")
 async def health_check():
-    return {"status": "healthy", "message": "Rebel Budget API is running!"} 
+    return {"status": "healthy", "message": "Rebel Budget API is running!"}
+
+
+# Static files and frontend serving (only if built frontend exists)
+static_dir = Path("static").resolve()
+static_files_dir = static_dir / "static"
+index_file = static_dir / "index.html"
+
+if static_files_dir.is_dir() and index_file.is_file():
+    # Hashed bundles from the React build (static/css, static/js, static/media)
+    app.mount("/static", StaticFiles(directory=static_files_dir), name="static")
+
+    # Everything else: files copied from frontend/public (manifest.json,
+    # service-worker.js, sprites/, icons/ ...) are served as they are; any
+    # other path gets index.html so the React app can route it.
+    @app.get("/{full_path:path}")
+    async def serve_react_app(full_path: str):
+        if full_path == "api" or full_path.startswith("api/"):
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+
+        if full_path:
+            candidate = (static_dir / full_path).resolve()
+            # is_relative_to stops "../" paths from escaping the build folder.
+            if candidate.is_relative_to(static_dir) and candidate.is_file():
+                headers = {"Cache-Control": "no-cache"} if full_path == "service-worker.js" else None
+                return FileResponse(candidate, headers=headers)
+
+        return FileResponse(index_file, headers={"Cache-Control": "no-cache"})
