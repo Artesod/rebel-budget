@@ -46,7 +46,7 @@ module.exports = {
         'p5-shadow': '#ff003c',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        sans: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Helvetica Neue', 'Arial', 'sans-serif'],
         'comic': ['Bangers', 'Luckiest Guy', 'Anton', 'Arial Black', 'sans-serif'],
       },
       animation: {
