@@ -11,37 +11,8 @@ import {
   CategorySuggestion 
 } from '../types/ai';
 import { TokenManager } from './authService';
-
-// Automatic environment detection for API URL
-const getApiBaseUrl = () => {
-  // If environment variable is set, use it (for manual override)
-  if (process.env.REACT_APP_API_URL) {
-    return process.env.REACT_APP_API_URL;
-  }
-  
-  // Automatic detection based on hostname and environment
-  const hostname = window.location.hostname;
-  const protocol = window.location.protocol;
-  
-  // Production detection
-  if (process.env.NODE_ENV === 'production') {
-    // If deployed to a domain, use the same domain for API
-    if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-      return `${protocol}//${hostname}/api/v1`;
-    }
-  }
-  
-  // Development detection
-  // If accessing via IP (local network), use the same IP for backend
-  if (hostname.match(/^192\.168\.\d+\.\d+$/)) {
-    return `http://${hostname.replace(':3000', '')}:8000/api/v1`;
-  }
-  
-  // Default fallback for localhost
-  return 'http://localhost:8000/api/v1';
-};
-
-const API_BASE_URL = getApiBaseUrl();
+import { API_BASE_URL } from './apiBase';
+import { ApiError, trackRequest } from '../lib/serverStatus';
 
 // Log the detected API URL for debugging
 console.log(`🌐 API Base URL detected: ${API_BASE_URL}`);
@@ -54,7 +25,7 @@ async function apiRequest<T>(
   const url = `${API_BASE_URL}${endpoint}`;
   const token = TokenManager.getToken();
   
-  const response = await fetch(url, {
+  const request = fetch(url, {
     headers: {
       'Content-Type': 'application/json',
       ...(token && { Authorization: `Bearer ${token}` }),
@@ -62,6 +33,9 @@ async function apiRequest<T>(
     },
     ...options,
   });
+  // AI replies are often slow even on an awake server, so they never trigger
+  // the "waking up" notice.
+  const response = await (endpoint.startsWith('/ai/') ? request : trackRequest(request));
 
   if (!response.ok) {
     if (response.status === 401) {
@@ -69,7 +43,7 @@ async function apiRequest<T>(
       TokenManager.removeToken();
       window.location.href = '/';
     }
-    throw new Error(`API request failed: ${response.statusText}`);
+    throw new ApiError(`API request failed: ${response.statusText}`, response.status);
   }
 
   return response.json();

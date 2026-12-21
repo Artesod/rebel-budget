@@ -1,4 +1,6 @@
 import { clearAllChats } from '../lib/chatStorage';
+import { API_BASE_URL } from './apiBase';
+import { ApiError, trackRequest } from '../lib/serverStatus';
 // Authentication types
 export interface User {
   id: number;
@@ -38,7 +40,6 @@ export interface MessageResponse {
   message: string;
 }
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api/v1';
 
 // Token management
 class TokenManager {
@@ -92,14 +93,14 @@ async function authApiRequest<T>(
   const url = `${API_BASE_URL}${endpoint}`;
   const token = TokenManager.getToken();
   
-  const response = await fetch(url, {
+  const response = await trackRequest(fetch(url, {
     headers: {
       'Content-Type': 'application/json',
       ...(token && { Authorization: `Bearer ${token}` }),
       ...options.headers,
     },
     ...options,
-  });
+  }));
 
   if (!response.ok) {
     if (response.status === 401) {
@@ -107,9 +108,9 @@ async function authApiRequest<T>(
       TokenManager.removeToken();
       // Let the React auth system handle the redirect naturally
     }
-    
+
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || `API request failed: ${response.statusText}`);
+    throw new ApiError(errorData.detail || `API request failed: ${response.statusText}`, response.status);
   }
 
   return response.json();
