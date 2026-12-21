@@ -60,5 +60,6 @@ logs/
 
 docs/*
 PRODUCT.md
-.impeccable/*
+.impeccable/
+.superpowers
 DESIGN.md
