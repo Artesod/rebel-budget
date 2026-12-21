@@ -229,6 +229,8 @@ The frontend will be available at: `http://localhost:3000`
 
 ## 🚀 Production Deployment
 
+The live app runs on Render's free plan with a Supabase database: see [DEPLOY.md](DEPLOY.md). The Docker setup below is for running it on your own server.
+
 ### Docker Production Setup
 
 1. **Clone and configure**:

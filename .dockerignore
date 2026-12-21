@@ -7,14 +7,20 @@ README.md
 deployment-guide.md
 *.md
 
-# Environment files
-.env
-.env.*
-!.env.example
-!env.*.example
+# Environment files, in every folder (backend/.env holds real secrets)
+**/.env
+**/.env.*
+!**/.env.example
+!**/env.*.example
+
+# Local tooling and git worktrees (worktrees hold whole copies of the repo)
+.worktrees
+.impeccable
+.github
 
 # Node modules and build artifacts
 frontend/node_modules
+frontend/build
 frontend/.next
 frontend/out
 frontend/dist
