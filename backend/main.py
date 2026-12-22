@@ -3,7 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.routers import expenses, ai_assistant, analytics, auth, admin
 from app.models.database import engine, Base, ensure_user_columns
 from app.services.ai_service import categorize_expense
@@ -100,8 +102,6 @@ app.include_router(ai_assistant.router, prefix="/api/v1")
 app.include_router(analytics.router, prefix="/api/v1")
 
 
-# Registered before the frontend catch-all below, which would otherwise
-# answer this path itself.
 @app.get("/api/health")
 async def health_check():
     return {"status": "healthy", "message": "Rebel Budget API is running!"}
@@ -119,16 +119,24 @@ if static_files_dir.is_dir() and index_file.is_file():
     # Everything else: files copied from frontend/public (manifest.json,
     # service-worker.js, sprites/, icons/ ...) are served as they are; any
     # other path gets index.html so the React app can route it.
-    @app.get("/{full_path:path}")
-    async def serve_react_app(full_path: str):
-        if full_path == "api" or full_path.startswith("api/"):
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
+    #
+    # This is a 404 handler, not a catch-all route. A catch-all route matches
+    # every path, so the router never gets to redirect "/api/v1/expenses" to
+    # the real route "/api/v1/expenses/", and API calls without the trailing
+    # slash would fail.
+    @app.exception_handler(StarletteHTTPException)
+    async def serve_react_app(request: Request, exc: StarletteHTTPException):
+        path = request.url.path
+        is_api = path == "/api" or path.startswith("/api/")
+        if exc.status_code != 404 or is_api or request.method not in ("GET", "HEAD"):
+            return await http_exception_handler(request, exc)
 
-        if full_path:
-            candidate = (static_dir / full_path).resolve()
+        relative = path.lstrip("/")
+        if relative:
+            candidate = (static_dir / relative).resolve()
             # is_relative_to stops "../" paths from escaping the build folder.
             if candidate.is_relative_to(static_dir) and candidate.is_file():
-                headers = {"Cache-Control": "no-cache"} if full_path == "service-worker.js" else None
+                headers = {"Cache-Control": "no-cache"} if relative == "service-worker.js" else None
                 return FileResponse(candidate, headers=headers)
 
         return FileResponse(index_file, headers={"Cache-Control": "no-cache"})
