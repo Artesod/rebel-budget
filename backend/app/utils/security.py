@@ -253,11 +253,7 @@ async def get_admin_user(credentials: HTTPAuthorizationCredentials = Depends(sec
     from fastapi import Depends
     
     user_data = Auth.verify_token(credentials.credentials)
-    
-    # In a real app, you'd fetch the user from database to get is_admin
-    # For now, we'll check if it's in the token or assume based on email
-    if user_data.get("email") == "admin@financeai.com":
-        user_data["is_admin"] = True
-    
+
+    # is_admin comes from the users table and is copied into the token at login.
     require_admin(user_data)
     return user_data 
