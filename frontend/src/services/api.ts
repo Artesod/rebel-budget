@@ -59,7 +59,7 @@ export const expenseAPI = {
     if (params?.category) searchParams.append('category', params.category);
     
     const query = searchParams.toString();
-    return apiRequest<Expense[]>(`/expenses${query ? `?${query}` : ''}`);
+    return apiRequest<Expense[]>(`/expenses/${query ? `?${query}` : ''}`);
   },
 
   // Get single expense
@@ -68,7 +68,7 @@ export const expenseAPI = {
 
   // Create expense
   createExpense: (expense: CreateExpenseRequest) =>
-    apiRequest<Expense>('/expenses', {
+    apiRequest<Expense>('/expenses/', {
       method: 'POST',
       body: JSON.stringify(expense),
     }),
