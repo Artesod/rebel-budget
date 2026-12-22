@@ -13,6 +13,14 @@ services:
     region: virginia # Supabase project is in us-east-1 (N. Virginia)
     dockerfilePath: ./Dockerfile
     dockerContext: .
+    # Redeploy only when something in the image changes, not for docs or
+    # the GitHub workflow.
+    buildFilter:
+      paths:
+        - backend/**
+        - frontend/**
+        - Dockerfile
+        - .dockerignore
     envVars:
       # Asked for when the Blueprint is created; never stored in this file.
       - key: DATABASE_URL # Supabase > Connect > Session pooler string
