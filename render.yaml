@@ -29,6 +29,6 @@ services:
       - key: USE_HTTPS
         value: "true"
       - key: OPENAI_MODEL
-        value: gpt-5-nano
+        value: gpt-6-luna
       - key: AI_REQUESTS_PER_HOUR
         value: "30"

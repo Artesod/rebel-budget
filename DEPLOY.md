@@ -50,7 +50,7 @@ The app runs at `https://rebel-budget.onrender.com`. If that name is taken, Rend
 | `OPENAI_API_KEY` | You | AI chat and categorization |
 | `SECRET_KEY` | Render (random, once) | Signs login tokens. A change signs out every user. |
 | `USE_HTTPS` | `render.yaml` (`true`) | HTTPS redirect, security headers, trusted hosts |
-| `OPENAI_MODEL` | `render.yaml` (`gpt-5-nano`) | Model for chat and categorization |
+| `OPENAI_MODEL` | `render.yaml` (`gpt-6-luna`) | Model for chat and categorization |
 | `AI_REQUESTS_PER_HOUR` | `render.yaml` (`30`) | AI request limit per user per hour |
 | `ALLOWED_HOSTS` | Optional | Comma-separated hosts. Default: the Render hostname. |
 | `CORS_ORIGINS` | Optional | Comma-separated origins. Default: the Render URL. |

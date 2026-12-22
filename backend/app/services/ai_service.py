@@ -8,16 +8,17 @@ import json
 from . import ai_tools
 
 # OpenAI model used for chat and categorization. Override with OPENAI_MODEL in .env.
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-5-nano")
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-6-luna")
 
 def _model_kwargs() -> Dict[str, Any]:
-    """Extra request options for GPT-5 reasoning models.
+    """Extra request options for GPT-5 and later reasoning models.
 
-    These models reject a custom temperature and spend part of the token budget
-    on hidden reasoning, so keep reasoning effort low for fast, cheap replies.
+    In Chat Completions these models reject function tools combined with any
+    reasoning effort other than "none", and chat always sends tools. "none"
+    also keeps replies fast and cheap.
     """
-    if OPENAI_MODEL.startswith("gpt-5"):
-        return {"reasoning_effort": "low"}
+    if OPENAI_MODEL.startswith(("gpt-5", "gpt-6")):
+        return {"reasoning_effort": "none"}
     return {}
 
 # Try to import OpenAI, make it optional for now
