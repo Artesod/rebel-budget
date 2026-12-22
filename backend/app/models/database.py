@@ -9,8 +9,12 @@ load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./finance_ai.db")
 
 # Some hosts hand out "postgres://" URLs, which SQLAlchemy no longer accepts.
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+# Name the driver too: SQLAlchemy 2.1 picks psycopg (v3) for a bare
+# "postgresql://", but requirements.txt installs psycopg2.
+for prefix in ("postgres://", "postgresql://"):
+    if DATABASE_URL.startswith(prefix):
+        DATABASE_URL = "postgresql+psycopg2://" + DATABASE_URL[len(prefix):]
+        break
 
 if DATABASE_URL.startswith("sqlite"):
     engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
