@@ -3,6 +3,7 @@ import {
   dailyAllowance,
   paceLeft,
   computePetStats,
+  xpFill,
   moodFor,
   startOfWeek,
   XP_PER_EXPENSE,
@@ -163,5 +164,20 @@ describe('computePetStats', () => {
   it('breaks the streak when the last log is older than yesterday', () => {
     const stats = computePetStats([expense('2025-09-28T10:00:00', 1)], null, NOW);
     expect(stats.streak).toBe(0);
+  });
+});
+
+describe('xpFill', () => {
+  test('no recent save: nothing newly earned', () => {
+    expect(xpFill(40, 2, null)).toEqual({ lit: 4, litBefore: 4, leveled: false });
+  });
+  test('save within a level: only new segments are earned', () => {
+    expect(xpFill(40, 2, { xp: 130, level: 2 })).toEqual({ lit: 4, litBefore: 3, leveled: false });
+  });
+  test('level-up refills from zero', () => {
+    expect(xpFill(10, 3, { xp: 290, level: 2 })).toEqual({ lit: 1, litBefore: 0, leveled: true });
+  });
+  test('rounds down: 99 XP lights 9 of 10', () => {
+    expect(xpFill(99, 1, null).lit).toBe(9);
   });
 });

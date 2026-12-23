@@ -9,6 +9,28 @@ export const MAX_LOGGED_XP_PER_DAY = 5 * XP_PER_EXPENSE;
 export const XP_PER_WEEK_UNDER_BUDGET = 50;
 export const XP_PER_LEVEL = 100;
 
+/** Segments in every XP meter. */
+export const XP_SEGMENTS = 10;
+
+export interface XpFill {
+  /** Segments lit now. */
+  lit: number;
+  /** Segments that were lit before the last save; the ones between blink as earned. */
+  litBefore: number;
+  /** The last save crossed into a new level, so the meter refills from zero. */
+  leveled: boolean;
+}
+
+const segmentsFor = (xpIntoLevel: number) => Math.floor((xpIntoLevel / XP_PER_LEVEL) * XP_SEGMENTS);
+
+/** How full the XP meter is, and which segments the last save (if any) earned. */
+export const xpFill = (xpIntoLevel: number, level: number, prev: { xp: number; level: number } | null): XpFill => {
+  const lit = segmentsFor(xpIntoLevel);
+  if (!prev) return { lit, litBefore: lit, leveled: false };
+  const leveled = level > prev.level;
+  return { lit, litBefore: leveled ? 0 : segmentsFor(prev.xp % XP_PER_LEVEL), leveled };
+};
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface DatedAmount {

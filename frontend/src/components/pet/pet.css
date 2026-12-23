@@ -278,6 +278,84 @@
   align-content: start;
 }
 
+/* Phones: home is LCD + progress line + deck, with no page scroll.
+   --pet-home-chrome is everything on the page that isn't the LCD screen. */
+@media (max-width: 1023px) {
+  .pet-device--home .pet-device__side {
+    display: none;
+  }
+  .pet-device--home {
+    padding: 8px 12px;
+    gap: 8px;
+    /* a one-line save note must not widen the column past the screen */
+    grid-template-columns: minmax(0, 1fr);
+    --pet-home-chrome: calc(4.2rem + 112px + env(safe-area-inset-bottom) + 8px + 8px + 20px + 8px + 44px);
+  }
+  .pet-device--home .pet-screen {
+    min-height: calc(100svh - var(--pet-home-chrome));
+    min-height: calc(100dvh - var(--pet-home-chrome));
+  }
+  /* The bunny screen has a fixed height and the bunny takes whatever the text leaves,
+     so the save note, a long verdict or an error never push the page into a scroll. */
+  .pet-device--home .pet-screen:has(> .pet-stage) {
+    height: calc(100svh - var(--pet-home-chrome));
+    height: calc(100dvh - var(--pet-home-chrome));
+    min-height: 0;
+  }
+  .pet-device--home .pet-stage {
+    min-height: 0;
+  }
+  .pet-device--home .pet-stage .pet-bunny {
+    width: auto;
+    height: 100%;
+    max-width: min(62vw, 250px);
+  }
+  /* the save note stays on one row beside Undo */
+  .pet-device--home .pet-feedline {
+    flex-wrap: nowrap;
+  }
+  .pet-device--home .pet-feedline .pet-note {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* Log hides the progress line, so it gets the line's 44px and the 8px gap */
+  .pet-device--home .pet-screen--log {
+    min-height: calc(100svh - var(--pet-home-chrome) + 52px);
+    min-height: calc(100dvh - var(--pet-home-chrome) + 52px);
+  }
+  /* short phones (iPhone SE): compact the Log form so Save stays above the deck */
+  @media (max-height: 720px) {
+    .pet-device--home .pet-screen {
+      padding: 12px 14px 14px;
+      gap: 8px;
+    }
+    .pet-device--home .pet-log-head img {
+      width: 44px;
+    }
+    .pet-device--home .pet-log-head h2 {
+      font-size: 1.4rem;
+    }
+    .pet-device--home .pet-form {
+      gap: 8px;
+    }
+    .pet-device--home .pet-meter {
+      gap: 8px;
+    }
+    .pet-device--home .pet-meter__big {
+      font-size: 2.1rem;
+    }
+  }
+  /* Talk hides the progress line too, so it also gets the 52px */
+  .pet-device--home .pet-screen--talk {
+    min-height: 0;
+    /* floor for landscape phones: the page scrolls rather than the transcript vanishing */
+    height: max(380px, calc(100svh - var(--pet-home-chrome) + 52px));
+    height: max(380px, calc(100dvh - var(--pet-home-chrome) + 52px));
+  }
+}
+
 /* ---------- Bezel + LCD ---------- */
 
 .pet-bezel {
@@ -883,21 +961,23 @@
 
 .pet-talk-thinking {
   color: var(--pet-ink-soft);
+  /* the growing dots must never wrap onto their own line */
+  white-space: nowrap;
 }
 .pet-dots::after {
   content: '...';
   display: inline-block;
-  width: 1.5ch;
+  width: 3ch;
   overflow: hidden;
   vertical-align: bottom;
-  animation: pet-dots 1.2s steps(4) infinite;
+  animation: pet-dots 1.2s steps(4, jump-none) infinite;
 }
 @keyframes pet-dots {
   from {
     width: 0;
   }
   to {
-    width: 2ch;
+    width: 3ch;
   }
 }
 
@@ -976,6 +1056,44 @@
 @media (min-width: 1024px) and (max-height: 820px) {
   .pet-screen--talk {
     height: 460px;
+  }
+}
+
+/* ---------- Phone home: one-line level readout, links to Stats ---------- */
+
+.pet-progressline {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--pet-lcd);
+  color: var(--pet-ink);
+  font-family: var(--pet-font-lcd);
+  font-size: 1.15rem;
+  text-decoration: none;
+  box-shadow: inset 0 2px 6px rgba(29, 35, 32, 0.3), 0 0 0 4px var(--pet-shell-deep);
+  margin: 0 4px;
+}
+.pet-progressline:focus-visible {
+  outline: 3px solid var(--pet-lcd-hi);
+  outline-offset: 5px;
+}
+.pet-progressline__xp {
+  height: 14px;
+  gap: 3px;
+}
+.pet-progressline__streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (min-width: 1024px) {
+  .pet-progressline {
+    display: none;
   }
 }
 
@@ -1556,6 +1674,18 @@
 }
 
 /* ---------- Report (/analytics) ---------- */
+
+/* Stats: Level comes first on phones; on desktop it takes the side column */
+@media (min-width: 1024px) {
+  .pet-device--stats > .pet-bezel {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .pet-device--stats > .pet-strip {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
 
 .pet-screen--report {
   gap: 22px;

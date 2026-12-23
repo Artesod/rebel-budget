@@ -285,7 +285,7 @@ const LogMode: React.FC<{ stats: PetStats }> = ({ stats }) => {
   };
 
   return (
-    <div className="pet-screen">
+    <div className="pet-screen pet-screen--log">
       <div className="pet-log-head">
         <Bunny key={stateAfter ?? 'none'} mood={moodFor(stateAfter)} />
         <h2 id="pet-log-title">What did we spend?</h2>

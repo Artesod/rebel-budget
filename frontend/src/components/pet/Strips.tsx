@@ -1,12 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Expense } from '../../types/expense';
-import { PetStats, XP_PER_EXPENSE, XP_PER_LEVEL, XP_PER_WEEK_UNDER_BUDGET, MAX_LOGGED_XP_PER_DAY } from '../../lib/petStats';
+import { PetStats, XP_PER_EXPENSE, XP_PER_LEVEL, XP_PER_WEEK_UNDER_BUDGET, MAX_LOGGED_XP_PER_DAY, XP_SEGMENTS, xpFill } from '../../lib/petStats';
 import { formatMoneyExact } from '../../lib/money';
 import PixelIcon from './PixelIcon';
 import { usePetUI } from './PetUIContext';
 
-const SEGMENTS = 10;
 
 const dayLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
@@ -48,10 +47,8 @@ export const RecentLog: React.FC<{ expenses: Expense[]; isLoading: boolean; hasB
 
 export const ProgressStrip: React.FC<{ stats: PetStats }> = ({ stats }) => {
   const { feed } = usePetUI();
-  const lit = Math.floor((stats.xpIntoLevel / XP_PER_LEVEL) * SEGMENTS);
   // Segments earned by the last save blink on; a level-up refills from zero.
-  const leveled = !!feed && stats.level > feed.prevLevel;
-  const litBefore = !feed ? lit : leveled ? 0 : Math.floor(((feed.prevXp % XP_PER_LEVEL) / XP_PER_LEVEL) * SEGMENTS);
+  const { lit, litBefore, leveled } = xpFill(stats.xpIntoLevel, stats.level, feed ? { xp: feed.prevXp, level: feed.prevLevel } : null);
 
   return (
     <section className="pet-strip" aria-labelledby="pet-progress-title">
@@ -77,7 +74,7 @@ export const ProgressStrip: React.FC<{ stats: PetStats }> = ({ stats }) => {
             aria-valuemax={XP_PER_LEVEL}
             aria-valuenow={stats.xpIntoLevel}
           >
-            {Array.from({ length: SEGMENTS }, (_, i) => (
+            {Array.from({ length: XP_SEGMENTS }, (_, i) => (
               <span
                 key={`${feed?.at ?? 0}-${i}`}
                 className="pet-seg"

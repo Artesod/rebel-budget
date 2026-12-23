@@ -3,6 +3,7 @@ import { usePetData } from '../components/pet/usePetData';
 import { usePetUI } from '../components/pet/PetUIContext';
 import PixelIcon from '../components/pet/PixelIcon';
 import Bunny from '../components/pet/Bunny';
+import { ProgressStrip } from '../components/pet/Strips';
 import { moodFor } from '../lib/petStats';
 import { formatMoney, formatMoneyExact } from '../lib/money';
 import { categoryTotals, inRange, weekdayAverages, weeklyTotals } from '../lib/report';
@@ -54,8 +55,9 @@ const Analytics: React.FC = () => {
 
   if (isLoading || isError || expenses.length === 0) {
     return (
-      <div className="pet-device">
+      <div className="pet-device pet-device--stats">
         <h1 className="pet-sr-only">Stats</h1>
+        <ProgressStrip stats={stats} />
         <section className="pet-bezel" aria-label="Report">
           <div className="pet-lcd">
             <div className="pet-screen pet-screen--report">
@@ -92,8 +94,9 @@ const Analytics: React.FC = () => {
   }
 
   return (
-    <div className="pet-device">
+    <div className="pet-device pet-device--stats">
       <h1 className="pet-sr-only">Stats</h1>
+      <ProgressStrip stats={stats} />
       <section className="pet-bezel" aria-label="Report">
         <div className="pet-lcd">
           <div className="pet-screen pet-screen--report">
